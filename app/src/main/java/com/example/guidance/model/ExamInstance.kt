@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.guidance.BookMark
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
@@ -80,6 +81,9 @@ class ExamInstance(val filesDir: File, val examName: String) {
     // 과목 별 문제 생성하기
     val courses: Array<Course?> = Array<Course?>(this.meta.courseNames.size) { null }
 
+    // 북마크 생성
+    val bookmark: BookMark = BookMark(this.filesDir, this.examName)
+
     private var isEditMode: Boolean by mutableStateOf(false)
     private var isCompleted: Boolean by mutableStateOf(false)
     private var hasUndonePaper = false
@@ -96,6 +100,7 @@ class ExamInstance(val filesDir: File, val examName: String) {
             }
             this.questNoToCourseIdx[questNo] = courseIdx+1
         }
+
     }
 
     // 새 문제 생성
@@ -167,10 +172,9 @@ class ExamInstance(val filesDir: File, val examName: String) {
     }
 
     @Composable
-    public fun ExamLoading(modifier: Modifier, activity: Activity) {
+    fun ExamLoading(modifier: Modifier, activity: Activity) {
         val pagerState = rememberPagerState(pageCount = {this.meta.questAmount + 1})
         val coroutineScope = rememberCoroutineScope()
-        var pageInput by remember { mutableStateOf("") }
 
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth(), beyondViewportPageCount = 0) { questNo ->
             Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -186,154 +190,14 @@ class ExamInstance(val filesDir: File, val examName: String) {
                     Text(this@ExamInstance.examName)
 
                     Column(modifier = Modifier.fillMaxWidth().padding(all = 6.dp)) {
+                        // 상단
+                        this@ExamInstance.HeaderParts(questNo, quest, this@ExamInstance.incorrectLibrary, this@ExamInstance.bookmark)
 
-                        // 헤더
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Row(modifier = Modifier.weight(2f), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "${questNo+1}.", modifier = Modifier.alignByBaseline())
-                            }
-                            Column(modifier = Modifier.weight(4f)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = quest?.examDate ?: "None", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.DarkGray)
-                                    Text(text = "${quest?.examNum ?: "None"}번", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.DarkGray)
-                                }
-                                quest?.let { quest ->
-                                    if (this@ExamInstance.incorrectLibrary.hasQuestion(quest)) {
-                                        val history = this@ExamInstance.incorrectLibrary.getHistory(quest)!!
-                                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(text = "누적 ${history.accWrongCount}회 오답!", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.DarkGray)
-                                            val comboWrong = history.comboWrongCount
-                                            if (comboWrong > 1) {
-                                                Text(text = "연속 ${comboWrong}회 오답!", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.hsv(360f, 0.6f, 0.62f))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Row(modifier = Modifier.weight(4f), horizontalArrangement = Arrangement.spacedBy(15.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                                Button(onClick = {}, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(40.dp).aspectRatio(1.1618f), shape = RoundedCornerShape(5.dp)) {
-                                    Text(text = "저장", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                                }
-                                Button(
-                                    onClick = {
-                                        this@ExamInstance.isEditMode = !this@ExamInstance.isEditMode
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.width(40.dp).aspectRatio(1.1618f),
-                                    shape = RoundedCornerShape(5.dp)
-                                ) {
-                                    Text(text = if (this@ExamInstance.isEditMode) {"완료"} else {"수정"}, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                                }
-                            }
-                        }
+                        // 중앙
+                        this@ExamInstance.BodyParts(questNo, quest, activity)
 
-                        // 지문
-                        var statementContent by rememberSaveable(questNo) { mutableStateOf(quest?.statement ?: "None") }
-                        Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (this@ExamInstance.isEditMode) {
-                                val originStatement = quest?.statement ?: "None"
-                                TextField(
-                                    value = statementContent,
-                                    onValueChange = { input ->
-                                        statementContent = input
-                                        quest?.let { quest ->
-                                            quest.changeState["STATEMENT"] = !originStatement.contentEquals(statementContent)
-                                            quest.statement = statementContent
-                                        }
-                                    }
-                                )
-                            } else {
-                                Text(text = statementContent)
-                            }
-                        }
-
-                        // 이미지
-                        quest?.bitmapPicture?.let { bitmap ->
-                            Image(bitmap = bitmap, contentDescription = "문제사진", modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(bottom = 10.dp), contentScale = ContentScale.FillWidth)
-                        }
-
-                        // 이미지설명
-                        quest?.let { quest ->
-                            if (quest.altPicture.trim().isNotEmpty()) {
-                                var altPictureContent by rememberSaveable(questNo) { mutableStateOf(quest.altPicture) }
-                                val originAltPicture = if (this@ExamInstance.isEditMode) {quest.altPicture} else {""}
-                                TextField(
-                                    value = altPictureContent,
-                                    modifier = Modifier.fillMaxWidth().padding(all = 12.dp),
-                                    readOnly = !this@ExamInstance.isEditMode,
-                                    onValueChange = { input ->
-                                        altPictureContent = input
-                                        quest.changeState["ALT_PICTURE"] = !originAltPicture.contentEquals(altPictureContent)
-                                        quest.altPicture = altPictureContent
-                                    },
-                                    textStyle = TextStyle(fontSize = 12.sp, lineHeight = 12.sp),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                            }
-                        }
-
-                        // 옵션
-                        quest?.options?.let {
-                            quest!!.options!!.optionMapping.keys.sorted().forEach { optNum ->
-                                OptionParts(activity, questNo, quest!!, optNum)
-                            }
-                        }
-
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 32.dp, vertical = 32.dp), thickness = 1.dp)
-
-                        // 해설
-                        if (quest != null && this@ExamInstance.isCompleted) {
-                            this@ExamInstance.CommentParts(questNo, quest!!)
-                        }
-
-                        // 검색
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(all = 16.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Spacer(modifier = Modifier.weight(2f))
-                            Row(modifier = Modifier.weight(11f), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                                TextField(
-                                    value = pageInput,
-                                    onValueChange = { input ->
-                                        pageInput = input.filter { it.isDigit() }
-                                    },
-                                    textStyle = TextStyle(fontSize = 12.sp, lineHeight = 12.sp),
-                                    placeholder = { Text(text = "페이지 입력", lineHeight = 12.sp, fontSize = 12.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.height(48.dp),
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Number,
-                                        imeAction = ImeAction.Go
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-
-                                Button(
-                                    onClick = {
-                                        var pageNum = pageInput.toIntOrNull()
-                                        if (pageNum != null) {
-                                            if (pageNum < 0) {
-                                                pageNum = 0
-                                            }
-                                            if (pageNum > this@ExamInstance.meta.questAmount+1) {
-                                                pageNum = this@ExamInstance.meta.questAmount+1
-                                            }
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(pageNum-1)
-                                            }
-                                        }
-                                    },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.height(48.dp).aspectRatio(1f),
-                                    shape = RoundedCornerShape(5.dp)
-                                ) {
-                                    Text(text = "이동")
-                                }
-                            }
-                            Spacer(modifier = Modifier.weight(2f))
-                        }
+                        // 하단
+                        this@ExamInstance.FooterParts(this@ExamInstance.meta.questAmount, coroutineScope, pagerState)
                     }
                 }
             }
@@ -341,6 +205,184 @@ class ExamInstance(val filesDir: File, val examName: String) {
             if (!this@ExamInstance.isEditMode) {
                 saveChanged()
             }
+        }
+    }
+
+    @Composable
+    private fun HeaderParts(questNo: Int, quest: Question?, scoreLibrary: ScoreLibrary, bookmark: BookMark) {
+        // 헤더
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.weight(2f), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+                Text(text = "${questNo+1}.", modifier = Modifier.alignByBaseline())
+            }
+            Column(modifier = Modifier.weight(4f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = quest?.examDate ?: "None", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.DarkGray)
+                    Text(text = "${quest?.examNum ?: "None"}번", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.DarkGray)
+                }
+                quest?.let { quest ->
+                    if (scoreLibrary.hasQuestion(quest)) {
+                        val history = scoreLibrary.getHistory(quest)!!
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "누적 ${history.accWrongCount}회 오답!", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.DarkGray)
+                            val comboWrong = history.comboWrongCount
+                            if (comboWrong > 1) {
+                                Text(text = "연속 ${comboWrong}회 오답!", modifier = Modifier.alignByBaseline(), fontSize = 10.sp, color = Color.hsv(360f, 0.6f, 0.62f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.weight(4f), horizontalArrangement = Arrangement.spacedBy(15.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                // 북마크
+                var hasBookmark by rememberSaveable(questNo) { mutableStateOf(quest != null && bookmark.hasQuestion(quest)) }
+                Button(
+                    onClick = {
+                        if (quest != null) {
+                            if (bookmark.hasQuestion(quest)) {
+                                bookmark.removeQuestion(quest)
+                            } else {
+                                bookmark.addQuestion(quest)
+                            }
+                            hasBookmark = bookmark.hasQuestion(quest)
+                        }
+                    },
+                    colors =  ButtonDefaults.buttonColors(containerColor = if (hasBookmark) {Color.hsv(54f, 0.48f, 0.86f)} else {Color.Unspecified}),
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.width(50.dp).aspectRatio(1.1618f),
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(text = "북마크", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = if (hasBookmark) {Color.Black} else {Color.White})
+                }
+                // 문제 수정
+                Button(
+                    onClick = {
+                        this@ExamInstance.isEditMode = !this@ExamInstance.isEditMode
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.width(50.dp).aspectRatio(1.1618f),
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(text = if (this@ExamInstance.isEditMode) {"완료"} else {"수정"}, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun BodyParts(questNo: Int, quest: Question?, activity: Activity) {
+        // 지문
+        var statementContent by rememberSaveable(questNo) { mutableStateOf(quest?.statement ?: "None") }
+        Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (this@ExamInstance.isEditMode) {
+                val originStatement = quest?.statement ?: "None"
+                TextField(
+                    value = statementContent,
+                    onValueChange = { input ->
+                        statementContent = input
+                        quest?.let { quest ->
+                            quest.changeState["STATEMENT"] = !originStatement.contentEquals(statementContent)
+                            quest.statement = statementContent
+                        }
+                    }
+                )
+            } else {
+                Text(text = statementContent)
+            }
+        }
+
+        // 이미지
+        quest?.bitmapPicture?.let { bitmap ->
+            Image(bitmap = bitmap, contentDescription = "문제사진", modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(bottom = 10.dp), contentScale = ContentScale.FillWidth)
+        }
+
+        // 이미지설명
+        quest?.let { quest ->
+            if (quest.altPicture.trim().isNotEmpty()) {
+                var altPictureContent by rememberSaveable(questNo) { mutableStateOf(quest.altPicture) }
+                val originAltPicture = if (this@ExamInstance.isEditMode) {quest.altPicture} else {""}
+                TextField(
+                    value = altPictureContent,
+                    modifier = Modifier.fillMaxWidth().padding(all = 12.dp),
+                    readOnly = !this@ExamInstance.isEditMode,
+                    onValueChange = { input ->
+                        altPictureContent = input
+                        quest.changeState["ALT_PICTURE"] = !originAltPicture.contentEquals(altPictureContent)
+                        quest.altPicture = altPictureContent
+                    },
+                    textStyle = TextStyle(fontSize = 12.sp, lineHeight = 12.sp),
+                    shape = RoundedCornerShape(10.dp)
+                )
+            }
+        }
+
+        // 옵션
+        quest?.options?.let {
+            quest.options.optionMapping.keys.sorted().forEach { optNum ->
+                this@ExamInstance.OptionParts(activity, questNo, quest, optNum)
+            }
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 32.dp, vertical = 32.dp), thickness = 1.dp)
+
+        // 해설
+        if (quest != null && this@ExamInstance.isCompleted) {
+            this@ExamInstance.CommentParts(questNo, quest)
+        }
+    }
+
+    @Composable
+    private fun FooterParts(questAmount: Int, coroutineScope: CoroutineScope, pagerState: PagerState) {
+        var pageInput by remember { mutableStateOf("") }
+
+        // 검색
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(all = 16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.weight(2f))
+            Row(modifier = Modifier.weight(11f), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                TextField(
+                    value = pageInput,
+                    onValueChange = { input ->
+                        pageInput = input.filter { it.isDigit() }
+                    },
+                    textStyle = TextStyle(fontSize = 12.sp, lineHeight = 12.sp),
+                    placeholder = { Text(text = "페이지 입력", lineHeight = 12.sp, fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.height(48.dp),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Go
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                )
+
+                Button(
+                    onClick = {
+                        var pageNum = pageInput.toIntOrNull()
+                        if (pageNum != null) {
+                            if (pageNum < 0) {
+                                pageNum = 0
+                            }
+                            if (pageNum > questAmount+1) {
+                                pageNum = questAmount+1
+                            }
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(pageNum-1)
+                            }
+                        }
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.height(48.dp).aspectRatio(1f),
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(text = "이동")
+                }
+            }
+            Spacer(modifier = Modifier.weight(2f))
         }
     }
 

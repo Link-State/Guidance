@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.guidance.BookMark
 import com.example.guidance.model.ExamInstance
 import com.example.guidance.model.History
 import com.example.guidance.model.Option
@@ -84,12 +85,6 @@ class ExamScreen : ComponentActivity() {
             finish()
         }
 
-        // 북마크 정보 추출
-        val bookmarkFile = File(filesDir, "usr/${this.examName}_bookmark.txt")
-        if (!bookmarkFile.exists()) {
-            bookmarkFile.writeText("")
-        }
-
         // 문제 인스턴스 생성
         this.examInstance = ExamInstance(filesDir, this.examName)
         if (!this.examInstance!!.fetchUndoneFile()) {
@@ -105,6 +100,4 @@ class ExamScreen : ComponentActivity() {
             }
         }
     }
-
-
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.guidance.BookMark
 import com.example.guidance.model.ExamInstance
 import com.example.guidance.model.History
 import com.example.guidance.model.Option
@@ -75,7 +76,6 @@ class ResultScreen : ComponentActivity() {
     private var examName: String = ""
     private var fileName: String = ""
     private var isScoring: Boolean = false
-
     private var examInstance: ExamInstance? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,6 +100,7 @@ class ResultScreen : ComponentActivity() {
             this.isScoring = false
             recordScore()
         }
+
 
         setResult(Activity.RESULT_OK)
         enableEdgeToEdge()
