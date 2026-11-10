@@ -12,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 
 class ScoreLibrary(
-    val examInstance: ExamInstance,
+    private val filesDir: File,
     val examName: String
 ) {
     public val history = mutableMapOf<String, History>()
@@ -20,7 +20,7 @@ class ScoreLibrary(
 
     //
     init {
-        val historyFile = File(this.examInstance.filesDir, "usr/${this.examName}_history.txt")
+        val historyFile = File(this.filesDir, "usr/${this.examName}_history.txt")
         if (!historyFile.exists()) {
             historyFile.writeText("")
         }
@@ -43,7 +43,7 @@ class ScoreLibrary(
 
     // 기존 파일 덮어쓰기 후 저장
     fun saveHistories() {
-        val histFile = File(this.examInstance.filesDir, "usr/${this.examName}_history.txt")
+        val histFile = File(this.filesDir, "usr/${this.examName}_history.txt")
         histFile.writeText("")
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         this.history.keys.forEach { key ->

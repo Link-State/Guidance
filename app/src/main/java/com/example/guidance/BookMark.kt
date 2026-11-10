@@ -65,6 +65,10 @@ class BookMark(
         return this.bookmark.contains(fileName)
     }
 
+    fun markedList(): List<String> {
+        return this.bookmark.keys.toList()
+    }
+
     private fun saveBookmark() {
         val bookmarkFile = File(this.filesDir, "usr/${this.examName}_bookmark.txt")
         bookmarkFile.writeText("")

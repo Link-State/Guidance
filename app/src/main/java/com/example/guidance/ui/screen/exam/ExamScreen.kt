@@ -1,81 +1,24 @@
 package com.example.guidance.ui.screen.exam
 
-import android.app.Activity
-import android.content.Intent
-import android.graphics.BitmapFactory
 import android.os.Bundle
-import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.collection.mutableIntListOf
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.guidance.BookMark
-import com.example.guidance.model.ExamInstance
-import com.example.guidance.model.History
-import com.example.guidance.model.Option
-import com.example.guidance.model.Question
+import com.example.guidance.controller.QuestionView
+import com.example.guidance.model.CommentMode
+import com.example.guidance.model.LastPageMode
+import com.example.guidance.model.OptionMode
+import com.example.guidance.model.QuestViewGenerator
 import com.example.guidance.ui.theme.GuidanceTheme
-import kotlinx.coroutines.launch
-import java.io.File
-import java.text.DateFormat
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import kotlin.collections.set
-import kotlin.math.pow
 
 class ExamScreen : ComponentActivity() {
     private var examName: String = ""
-    private var examInstance: ExamInstance? = null
+    private var examInstance: QuestViewGenerator? = null
+    private var resultViewer: QuestionView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,16 +29,24 @@ class ExamScreen : ComponentActivity() {
         }
 
         // 문제 인스턴스 생성
-        this.examInstance = ExamInstance(filesDir, this.examName)
+        this.examInstance = QuestViewGenerator(filesDir, this.examName)
         if (!this.examInstance!!.fetchUndoneFile()) {
             this.examInstance!!.new()
         }
+
+        val courseNames = mutableMapOf<Int, String>()
+        for (i in this.examInstance!!.meta.courseNames.indices) {
+            courseNames[i+1] = this.examInstance!!.meta.courseNames[i]
+        }
+
+        // 뷰 생성
+        this.resultViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, CommentMode.UNNECESSARY, LastPageMode.NOT_CHECKED, OptionMode.EXAM)
 
         enableEdgeToEdge()
         setContent {
             GuidanceTheme() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    this.examInstance!!.ExamLoading(Modifier.padding(innerPadding), this@ExamScreen)
+                    this.resultViewer?.QuestionLoading(Modifier.padding(innerPadding))
                 }
             }
         }

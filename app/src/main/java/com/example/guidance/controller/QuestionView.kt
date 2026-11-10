@@ -1,12 +1,7 @@
-package com.example.guidance.model
+package com.example.guidance.controller
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
-import android.util.Log
-import android.widget.Toast
-import androidx.collection.mutableIntListOf
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,8 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -57,157 +50,74 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.guidance.BookMark
+import com.example.guidance.model.CommentMode
+import com.example.guidance.model.LastPageMode
+import com.example.guidance.model.OptionMode
+import com.example.guidance.model.Question
+import com.example.guidance.model.ScoreLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.DateFormat
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import java.util.SortedMap
 import kotlin.collections.set
 import kotlin.math.pow
 
-class ExamInstance(val filesDir: File, val examName: String) {
-    // 시험 메타정보 불러오기
-    val meta: ExamMeta = ExamMeta(this, this.examName)
-
-    // 문제 번호 입력 시 그에 해당하는 과목 인덱스 출력하는 배열 생성
-    public val questNoToCourseIdx: Array<Int> = Array<Int>(this.meta.questAmount) { 0 }
-
-    // 오답 정보 불러오기
-    val incorrectLibrary = ScoreLibrary(this, this.examName)
-
-    // 과목 별 문제 생성하기
-    val courses: Array<Course?> = Array<Course?>(this.meta.courseNames.size) { null }
-
-    // 북마크 생성
-    val bookmark: BookMark = BookMark(this.filesDir, this.examName)
-
-    private var isEditMode: Boolean by mutableStateOf(false)
-    private var isCompleted: Boolean by mutableStateOf(false)
+class QuestionView(
+    private val activity: Activity,
+    private val examName: String,
+    private val questions: Array<Question>,
+    private val courseNames: MutableMap<Int, String> = mutableMapOf(),
+    private val COMMENTMODE: CommentMode = CommentMode.UNNECESSARY,
+    private val LASTPAGEMODE: LastPageMode = LastPageMode.NOT_CHECKED,
+    private val OPTIONMODE: OptionMode = OptionMode.EXAM
+    ) {
+    private val incorrectLibrary: ScoreLibrary = ScoreLibrary(this.activity.filesDir, this.examName)
+    private val bookmark: BookMark = BookMark(this.activity.filesDir, this.examName)
     private var hasUndonePaper = false
 
-    // 초기화
-    init {
-        // 문제번호 입력 => 과목번호 출력
-        var courseIdx = 0
-        var range = this.meta.questAmountPerCourse[courseIdx]
-        for (questNo in this.questNoToCourseIdx.indices) {
-            while (questNo+1 > range) {
-                courseIdx++
-                range += this.meta.questAmountPerCourse[courseIdx]
-            }
-            this.questNoToCourseIdx[questNo] = courseIdx+1
-        }
 
-    }
-
-    // 새 문제 생성
-    fun new() {
-        for (i in this.courses.indices) {
-            this.courses[i] = Course(
-                this,
-                this.meta.courseNames[i],
-                i+1,
-                this.meta.questAmountPerCourse[i]
-            )
-        }
-    }
-
-    // 기존 미완료 문제 불러오기
-    fun fetchUndoneFile(): Boolean {
-        val undonePaperFile = File(this.filesDir, "usr/undonepaper_${this.examName}.txt")
-        if (!undonePaperFile.exists()) {
-            return false
-        }
-
-        for (i in this.courses.indices) {
-            this.courses[i] = Course(
-                this,
-                this.meta.courseNames[i],
-                i+1,
-                this.meta.questAmountPerCourse[i],
-                undonePaperFile
-            )
-        }
-        return true
-    }
-
-    // 완료된 문제 불러오기
-    fun fetchCompletedFile(completedPaperFile: File): Boolean {
-        if (!completedPaperFile.exists()) {
-            return false
-        }
-
-        this.isCompleted = true
-        for (i in this.courses.indices) {
-            this.courses[i] = Course(
-                this,
-                this.meta.courseNames[i],
-                i+1,
-                this.meta.questAmountPerCourse[i],
-                completedPaperFile
-            )
-        }
-        return true
-    }
-
-    fun remainQuestion(): MutableList<Question> {
-        val result = mutableListOf<Question>()
-        this.courses.forEach { course ->
-            result.addAll(course?.remainQuestion() ?: listOf())
-        }
-        return result
-    }
-
-    // 문제 번호 입력 시 문제 인스턴스 반환 / questNo는 0부터 시작
-    fun getQuestion(questNo: Int): Question? {
-        if (0 <= questNo && questNo < this.meta.questAmount) {
-            val courseNo = this.questNoToCourseIdx[questNo]
-            val lowerBound = this.meta.questAmountPerCourse.subList(0, courseNo-1).sum()
-            return this.courses[courseNo-1]?.questions[questNo - lowerBound]
-        }
-        return null
-    }
+    private var isEditMode: Boolean by mutableStateOf(false)
 
     @Composable
-    fun ExamLoading(modifier: Modifier, activity: Activity) {
-        val pagerState = rememberPagerState(pageCount = {this.meta.questAmount + 1})
+    fun QuestionLoading(modifier: Modifier) {
+        val pagerState = rememberPagerState(pageCount = {this.questions.size + 1})
         val coroutineScope = rememberCoroutineScope()
 
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth(), beyondViewportPageCount = 0) { questNo ->
             Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                if (questNo == this@ExamInstance.meta.questAmount) {
-                    if (this@ExamInstance.isCompleted) {
-                        this@ExamInstance.LastPage(activity, modifier, questNo)
-                    } else {
-                        this@ExamInstance.RemainPage(activity, modifier, pagerState, coroutineScope, questNo)
-                    }
-                    return@HorizontalPager
-                } else {
-                    var quest: Question? by remember { mutableStateOf(getQuestion(questNo)) }
-                    Text(this@ExamInstance.examName)
+                if (questNo < this@QuestionView.questions.size) {
+                    var quest: Question? by remember { mutableStateOf(this@QuestionView.questions[questNo]) }
+                    Text(this@QuestionView.examName)
 
                     Column(modifier = Modifier.fillMaxWidth().padding(all = 6.dp)) {
-                        // 상단
-                        this@ExamInstance.HeaderParts(questNo, quest, this@ExamInstance.incorrectLibrary, this@ExamInstance.bookmark)
+                        // 머릿글
+                        this@QuestionView.HeaderParts(questNo, quest, this@QuestionView.incorrectLibrary, this@QuestionView.bookmark)
 
-                        // 중앙
-                        this@ExamInstance.BodyParts(questNo, quest, activity)
+                        // 본문
+                        this@QuestionView.BodyParts(questNo, quest)
 
-                        // 하단
-                        this@ExamInstance.FooterParts(this@ExamInstance.meta.questAmount, coroutineScope, pagerState)
+                        // 바닥글
+                        this@QuestionView.FooterParts(this@QuestionView.questions.size, coroutineScope, pagerState)
                     }
+                } else {
+                    // 마지막 페이지
+                    if (this@QuestionView.LASTPAGEMODE == LastPageMode.NOT_CHECKED) {
+                        this@QuestionView.RemainPage(modifier, pagerState, coroutineScope, questNo)
+                    }
+                    else if (this@QuestionView.LASTPAGEMODE == LastPageMode.RESULT) {
+                        this@QuestionView.ResultPage(modifier)
+                    }
+                    return@HorizontalPager
                 }
             }
 
-            if (!this@ExamInstance.isEditMode) {
+            if (!this@QuestionView.isEditMode) {
                 saveChanged()
             }
         }
     }
 
+    // 머릿글
     @Composable
     private fun HeaderParts(questNo: Int, quest: Question?, scoreLibrary: ScoreLibrary, bookmark: BookMark) {
         // 헤더
@@ -258,24 +168,25 @@ class ExamInstance(val filesDir: File, val examName: String) {
                 // 문제 수정
                 Button(
                     onClick = {
-                        this@ExamInstance.isEditMode = !this@ExamInstance.isEditMode
+                        this@QuestionView.isEditMode = !this@QuestionView.isEditMode
                     },
                     contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.width(50.dp).aspectRatio(1.1618f),
                     shape = RoundedCornerShape(5.dp)
                 ) {
-                    Text(text = if (this@ExamInstance.isEditMode) {"완료"} else {"수정"}, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    Text(text = if (this@QuestionView.isEditMode) {"완료"} else {"수정"}, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 }
             }
         }
     }
 
+    // 본문
     @Composable
-    private fun BodyParts(questNo: Int, quest: Question?, activity: Activity) {
+    private fun BodyParts(questNo: Int, quest: Question?) {
         // 지문
         var statementContent by rememberSaveable(questNo) { mutableStateOf(quest?.statement ?: "None") }
         Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (this@ExamInstance.isEditMode) {
+            if (this@QuestionView.isEditMode) {
                 val originStatement = quest?.statement ?: "None"
                 TextField(
                     value = statementContent,
@@ -301,11 +212,11 @@ class ExamInstance(val filesDir: File, val examName: String) {
         quest?.let { quest ->
             if (quest.altPicture.trim().isNotEmpty()) {
                 var altPictureContent by rememberSaveable(questNo) { mutableStateOf(quest.altPicture) }
-                val originAltPicture = if (this@ExamInstance.isEditMode) {quest.altPicture} else {""}
+                val originAltPicture = if (this@QuestionView.isEditMode) {quest.altPicture} else {""}
                 TextField(
                     value = altPictureContent,
                     modifier = Modifier.fillMaxWidth().padding(all = 12.dp),
-                    readOnly = !this@ExamInstance.isEditMode,
+                    readOnly = !this@QuestionView.isEditMode,
                     onValueChange = { input ->
                         altPictureContent = input
                         quest.changeState["ALT_PICTURE"] = !originAltPicture.contentEquals(altPictureContent)
@@ -320,18 +231,19 @@ class ExamInstance(val filesDir: File, val examName: String) {
         // 옵션
         quest?.options?.let {
             quest.options.optionMapping.keys.sorted().forEach { optNum ->
-                this@ExamInstance.OptionParts(activity, questNo, quest, optNum)
+                this@QuestionView.OptionParts(questNo, quest, optNum)
             }
         }
 
         HorizontalDivider(modifier = Modifier.padding(horizontal = 32.dp, vertical = 32.dp), thickness = 1.dp)
 
         // 해설
-        if (quest != null && this@ExamInstance.isCompleted) {
-            this@ExamInstance.CommentParts(questNo, quest)
+        quest?.let {
+            this@QuestionView.CommentParts(questNo, quest)
         }
     }
 
+    // 바닥글
     @Composable
     private fun FooterParts(questAmount: Int, coroutineScope: CoroutineScope, pagerState: PagerState) {
         var pageInput by remember { mutableStateOf("") }
@@ -388,25 +300,59 @@ class ExamInstance(val filesDir: File, val examName: String) {
 
     // 옵션
     @Composable
-    private fun OptionParts(activity: Activity, questNo: Int, quest: Question, optNum: Int) {
+    private fun OptionParts(questNo: Int, quest: Question, optNum: Int) {
         var checked by rememberSaveable(questNo) { mutableIntStateOf(quest.options!!.getSelected()) }
 
-        var btnClickFx = {
-            if (quest.options!!.isSelected(optNum)) {
-                quest.options.deselect(optNum)
-            } else {
-                quest.options.select(optNum)
-            }
-            checked = quest.options.getSelected()
-            savePaper(activity)
-        }
+        var btnClickFx = {}
         var numBtn = ButtonDefaults.buttonColors(containerColor = Color.Unspecified)
         var txtDecor = TextDecoration.None
         var fontWg = FontWeight.Normal
 
+        // 시험 모드
+        if (this.OPTIONMODE == OptionMode.EXAM) {
+            btnClickFx = {
+                if (quest.options!!.isSelected(optNum)) {
+                    quest.options.deselect(optNum)
+                } else {
+                    quest.options.select(optNum)
+                }
+                checked = quest.options.getSelected()
+
+                this@QuestionView.savePaper()
+            }
+
+            if (checked.and((2.0f).pow(optNum-1).toInt()) > 0) {
+                numBtn = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
+            }
+        }
         // 해설지 모드
-        if (this.isCompleted) {
-            btnClickFx = {}
+        else if (this.OPTIONMODE == OptionMode.RESULT) {
+            // 정답인 옵션
+            if (quest.options!!.answerMapping.contains(optNum)) {
+                // 선택한 옵션
+                if (quest.options.isSelected(optNum)) {
+                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(110f, 0.41f, 0.49f))
+                }
+                // 선택 안한 옵션
+                else {
+                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(193f, 0.42f, 0.59f))
+                }
+                fontWg = FontWeight.Bold
+            }
+            // 정답이 아닌 옵션
+            else {
+                // 선택한 옵션
+                if (quest.options.isSelected(optNum)) {
+                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(360f, 0.64f, 0.66f))
+                    txtDecor = TextDecoration.LineThrough
+                }
+            }
+        }
+        // 누르면 바로 정답표시
+        else if (this.OPTIONMODE == OptionMode.IMMEDIATELY) {
+
+            // 구현해야함
+
 
             // 정답인 옵션
             if (quest.options!!.answerMapping.contains(optNum)) {
@@ -429,12 +375,6 @@ class ExamInstance(val filesDir: File, val examName: String) {
                 }
             }
         }
-        // 시험 모드
-        else {
-            if (checked.and((2.0f).pow(optNum-1).toInt()) > 0) {
-                numBtn = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
-            }
-        }
 
         Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
@@ -447,7 +387,7 @@ class ExamInstance(val filesDir: File, val examName: String) {
             }
             var optionContent by rememberSaveable(questNo) { mutableStateOf(quest.options!!.optionMapping[optNum]!!.content ) }
             Row(modifier = Modifier.weight(1f).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (this@ExamInstance.isEditMode) {
+                if (this@QuestionView.isEditMode) {
                     val originOption = quest.options!!.optionMapping[optNum]!!.content
                     TextField(value = optionContent,
                         onValueChange = { input ->
@@ -466,12 +406,21 @@ class ExamInstance(val filesDir: File, val examName: String) {
         }
     }
 
+
     // 마지막 페이지 (남은 문제 수)
     @Composable
-    private fun RemainPage(activity: Activity, modifier: Modifier, pagerState: PagerState, coroutineScope: CoroutineScope, questNo: Int) {
+    private fun RemainPage(modifier: Modifier, pagerState: PagerState, coroutineScope: CoroutineScope, questNo: Int) {
         var isEnabled by rememberSaveable(questNo) { mutableStateOf(true) }
+        val remainQuest: MutableList<Question> = mutableListOf()
+        this@QuestionView.questions.forEach { qst ->
+            qst.let { quest ->
+                if ((quest.options?.getSelected() ?: 1) <= 0) {
+                    remainQuest.add(quest)
+                }
+            }
+        }
+
         Column(modifier = modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            val remainQuest = this@ExamInstance.remainQuestion()
             Text(text = "남은 문제 수 : ${remainQuest.size}개")
             FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -502,10 +451,10 @@ class ExamInstance(val filesDir: File, val examName: String) {
                 modifier = modifier,
                 onClick = {
                     isEnabled = false
-                    val result = examFinish(activity)
+                    val result = examFinish()
                     isEnabled = true
                     if (result) {
-                        activity.finish()
+                        this@QuestionView.activity.finish()
                     }
                 },
                 shape = RoundedCornerShape(7.dp),
@@ -518,20 +467,35 @@ class ExamInstance(val filesDir: File, val examName: String) {
 
     // 마지막 페이지 (해설 마지막)
     @Composable
-    private fun LastPage(activity: Activity, modifier: Modifier, questNo: Int) {
+    private fun ResultPage(modifier: Modifier) {
+        // 먼저 계산 후 출력
+        val correctQuestionsPerCourse: SortedMap<Int, Int> = sortedMapOf()
+        val totalQuestionsPerCourse: SortedMap<Int, Int> = sortedMapOf()
+        this@QuestionView.questions.forEach { quest ->
+            if (!totalQuestionsPerCourse.contains(quest.courseOrder)) {
+                totalQuestionsPerCourse[quest.courseOrder] = 0
+            }
+            if (!correctQuestionsPerCourse.contains(quest.courseOrder)) {
+                correctQuestionsPerCourse[quest.courseOrder] = 0
+            }
+
+            totalQuestionsPerCourse[quest.courseOrder] = totalQuestionsPerCourse[quest.courseOrder]!! + 1
+            if (quest.isCorrect()) {
+                correctQuestionsPerCourse[quest.courseOrder] = correctQuestionsPerCourse[quest.courseOrder]!! + 1
+            }
+        }
+
         Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
             Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
-                var totalCorrect = 0
-                this@ExamInstance.courses.forEach { course ->
-                    totalCorrect += course!!.correctQuestions.size
-                    Text(modifier = modifier, text = "${course.courseName} : ${((course.correctQuestions.size / course.questAmountPerCourse)*100f).toInt()}점 (${course.correctQuestions.size}개)")
+                totalQuestionsPerCourse.keys.forEach { courseOrder ->
+                    Text(modifier = modifier, text = "${ this@QuestionView.courseNames[courseOrder] ?: "일반${(courseOrder+64).toChar()}" } : ${((correctQuestionsPerCourse[courseOrder]!!.toFloat() / totalQuestionsPerCourse[courseOrder]!!.toFloat())*100f).toInt()}점 (${correctQuestionsPerCourse[courseOrder]}개)")
                 }
-                Text(modifier = modifier, text = "총 합 : ${((totalCorrect.toFloat() / this@ExamInstance.meta.questAmount.toFloat())*100f).toInt()}점")
+                Text(modifier = modifier, text = "총 합 : ${((correctQuestionsPerCourse.values.sum().toFloat() / totalQuestionsPerCourse.values.sum().toFloat())*100f).toInt()}점")
             }
             Button(
                 modifier = modifier,
                 onClick = {
-                    activity.finish()
+                    this@QuestionView.activity.finish()
                 },
                 shape = RoundedCornerShape(5.dp)
             ) {
@@ -544,111 +508,104 @@ class ExamInstance(val filesDir: File, val examName: String) {
     @Composable
     private fun CommentParts(questNo: Int, quest: Question) {
         // 해설
-        var commentContent by rememberSaveable(questNo) { mutableStateOf(quest.comment) }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.Top
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-            val originComment = if (this@ExamInstance.isEditMode) {quest.comment} else {""}
-            TextField(
-                value = commentContent,
-                readOnly = !this@ExamInstance.isEditMode,
-                onValueChange = { input ->
-                    commentContent = input
-                    quest.changeState["COMMENT"] = !originComment.contentEquals(commentContent)
-                    quest.comment = commentContent
-                },
-                placeholder = { Text(text = "해설없음") },
-                modifier = Modifier.weight(13f)
-            )
-            Spacer(modifier = Modifier.weight(1f))
+        if (this@QuestionView.COMMENTMODE != CommentMode.UNNECESSARY) {
+            var commentContent by rememberSaveable(questNo) { mutableStateOf(quest.comment) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.Top
+            ) {
+                Spacer(modifier = Modifier.weight(1f))
+                val originComment = if (this@QuestionView.isEditMode) {quest.comment} else {""}
+                TextField(
+                    value = commentContent,
+                    readOnly = !this@QuestionView.isEditMode,
+                    onValueChange = { input ->
+                        commentContent = input
+                        quest.changeState["COMMENT"] = !originComment.contentEquals(commentContent)
+                        quest.comment = commentContent
+                    },
+                    placeholder = { Text(text = "해설없음") },
+                    modifier = Modifier.weight(13f)
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.padding(all = 12.dp))
         }
-
-        Spacer(modifier = Modifier.padding(all = 12.dp))
     }
 
-
     fun saveChanged() {
-        this.courses.forEach { crs ->
-            crs.let { course ->
-                course!!.questions.forEach { quest ->
-                    quest?.options?.let {
-                        if (quest.changeState.containsValue(true)) {
-                            val sortedOption = quest.options.optionMapping.values.sortedBy { it.originNo }
-                            var optionContents = ""
-                            sortedOption.forEach { optionData ->
-                                optionContents += "${optionData.originNo}번 : ${optionData.content.trim()}\n"
-                            }
-                            optionContents = optionContents.trim()
-
-                            var picture = quest.pictureUniqueTag
-                            if (!picture.contains("<!PICTURE@image[0-9]{1,3}>".toRegex())) {
-                                picture = quest.altPicture.trim().replace("\n", "<#nbsp;>")
-                            }
-                            val newContent = "시험명 : $examName\n기출연도 : ${quest.examDate}\n과목 : ${course.courseOrderNum}\n문제번호 : ${quest.examNum}\n문제지문 : ${quest.statement.trim()}\n사진 : ${picture}\n${optionContents}\n정답 : ${quest.options.answerOptionIdx}\n해설 : ${quest.comment.trim().replace("\n", "<#nbsp;>")}"
-                            val newAssets = File(filesDir, "assets/exam/${examName}/${quest.fileName}")
-                            newAssets.writeText(newContent)
-                        }
-
-                        quest.changeState.keys.forEach { key ->
-                            quest.changeState[key] = false
-                        }
+        this.questions.forEach { quest ->
+            quest.options?.let {
+                if (quest.changeState.containsValue(true)) {
+                    val sortedOption = quest.options.optionMapping.values.sortedBy { it.originNo }
+                    var optionContents = ""
+                    sortedOption.forEach { optionData ->
+                        optionContents += "${optionData.originNo}번 : ${optionData.content.trim()}\n"
                     }
+                    optionContents = optionContents.trim()
+
+                    var picture = quest.pictureUniqueTag
+                    if (!picture.contains("<!PICTURE@image[0-9]{1,3}>".toRegex())) {
+                        picture = quest.altPicture.trim().replace("\n", "<#nbsp;>")
+                    }
+                    val newContent = "시험명 : ${this.examName}\n기출연도 : ${quest.examDate}\n과목 : ${quest.courseOrder}\n문제번호 : ${quest.examNum}\n문제지문 : ${quest.statement.trim()}\n사진 : ${picture}\n${optionContents}\n정답 : ${quest.options.answerOptionIdx}\n해설 : ${quest.comment.trim().replace("\n", "<#nbsp;>")}"
+                    val newAssets = File(this.activity.filesDir, "assets/exam/${this.examName}/${quest.fileName}")
+                    newAssets.writeText(newContent)
+                }
+
+                quest.changeState.keys.forEach { key ->
+                    quest.changeState[key] = false
                 }
             }
         }
     }
 
-    fun savePaper(activity: Activity) {
+
+    fun savePaper() {
         var contents = ""
-        this.courses.forEach { crs ->
-            crs.let { course ->
-                course!!.questions.forEach { quest ->
-                    quest?.options?.let {
-                        contents += "${quest.fileName} [${quest.options.getMappingArray().joinToString(",")}] ${quest.options.getSelected()}\n"
-                    }
-                }
+        this.questions.forEach { quest ->
+            if (quest.options != null) {
+                contents += "${quest.fileName} [${quest.options.getMappingArray().joinToString(",")}] ${quest.options.getSelected()}\n"
             }
         }
         contents = contents.trim()
 
-        val undonePaperFile = File(filesDir, "usr/undonepaper_${examName}.txt")
+        val undonePaperFile = File(this.activity.filesDir, "usr/undonepaper_${examName}.txt")
         undonePaperFile.writeText(contents)
         if (!this.hasUndonePaper) {
             this.hasUndonePaper = true
             val resultIntent = Intent().apply {
                 putExtra("create_undone_paper", true)
             }
-            activity.setResult(Activity.RESULT_OK, resultIntent)
+            this.activity.setResult(Activity.RESULT_OK, resultIntent)
         }
     }
 
-    fun examFinish(activity: Activity): Boolean {
+    fun examFinish(): Boolean {
         // 저장
-        savePaper(activity)
+        savePaper()
 
         // 파일 순서번호 찾기
         var idx = 1
         val finishedTime = System.currentTimeMillis()
         while (idx < Int.MAX_VALUE) {
-            if (!File(filesDir, "usr/${finishedTime}_${examName}_${idx}.txt").exists()) {
+            if (!File(this.activity.filesDir, "usr/${finishedTime}_${this.examName}_${idx}.txt").exists()) {
                 break
             }
             idx++
         }
 
         // 파일명 변경
-        val oldFile = File(filesDir, "usr/undonepaper_${examName}.txt")
-        val newFile = File(filesDir, "usr/${finishedTime}_${examName}_${idx}.txt")
+        val oldFile = File(this.activity.filesDir, "usr/undonepaper_${this.examName}.txt")
+        val newFile = File(this.activity.filesDir, "usr/${finishedTime}_${this.examName}_${idx}.txt")
         if (oldFile.exists()) {
             oldFile.renameTo(newFile)
 
             val resultIntent = Intent().apply {
-                putExtra("exam_complete", "${finishedTime}_${examName}_${idx}.txt")
+                putExtra("exam_complete", "${finishedTime}_${this@QuestionView.examName}_${idx}.txt")
             }
-            activity.setResult(Activity.RESULT_OK, resultIntent)
+            this.activity.setResult(Activity.RESULT_OK, resultIntent)
             return true
         }
 

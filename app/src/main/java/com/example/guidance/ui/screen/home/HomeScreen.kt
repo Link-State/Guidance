@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.guidance.ui.screen.bookmark.BookMarkScreen
 import com.example.guidance.ui.screen.exam.ExamScreen
 import com.example.guidance.ui.screen.result.ResultScreen
 import com.example.guidance.ui.screen.setting.SettingScreen
@@ -60,6 +61,12 @@ class HomeScreen : ComponentActivity() {
     private var hasUndonePaper by mutableStateOf(false)
     private val examList = mutableStateListOf<String>()
 
+    private val settingActivityLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            updateExamList()
+        }
+    }
+
     private val examActLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val examComplete = result.data?.getStringExtra("exam_complete") ?: ""
@@ -72,15 +79,15 @@ class HomeScreen : ComponentActivity() {
         }
     }
 
-    private val settingActivityLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    private val resultActLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             updateExamList()
         }
     }
 
-    private val resultActLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    private val bookmarkActLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            updateExamList()
+            // TO-DO
         }
     }
 
@@ -169,7 +176,7 @@ class HomeScreen : ComponentActivity() {
                 Button(
                     modifier = modifier,
                     onClick = {
-
+                        clickBookMarkBtn(selectedExamName)
                     },
                     shape = RoundedCornerShape(5.dp)
                 ) {
@@ -294,5 +301,11 @@ class HomeScreen : ComponentActivity() {
         intent.putExtra("fileName", fileName)
         intent.putExtra("isScoring", isScoring)
         resultActLauncher.launch(intent)
+    }
+
+    private fun clickBookMarkBtn(examName: String) {
+        val intent = Intent(this@HomeScreen, BookMarkScreen::class.java)
+        intent.putExtra("examName", examName)
+        bookmarkActLauncher.launch(intent)
     }
 }

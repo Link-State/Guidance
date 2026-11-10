@@ -26,8 +26,6 @@ class Option(
             }
             mask = mask.shr(1)
         }
-
-        this.correctUpdate()
     }
 
     // 옵션 선택, optNum은 1부터 2,3,4, ....
@@ -37,7 +35,6 @@ class Option(
             return false
         }
         this.selectedOptIdx += separateOpt
-        this.correctUpdate()
         return true
     }
 
@@ -48,7 +45,6 @@ class Option(
             this.selectedOptIdx -= separateOpt
             return true
         }
-        this.correctUpdate()
         return false
     }
 
@@ -56,17 +52,6 @@ class Option(
     fun isSelected(optNum: Int): Boolean {
         val separateOpt = (2.0f).pow(optNum-1).toInt()
         return this.selectedOptIdx.and(separateOpt) > 0
-    }
-
-    // course의 정답/오답 실시관 관리
-    private fun correctUpdate() {
-        this.question.course.correctQuestions.remove(this.question.questNo)
-        this.question.course.incorrectQuestions.remove(this.question.questNo)
-        if (this.isCorrect()) {
-            this.question.course.correctQuestions[this.question.questNo] = this.question
-        } else {
-            this.question.course.incorrectQuestions[this.question.questNo] = this.question
-        }
     }
 
     // 옵션의 정답 여부
