@@ -8,9 +8,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import com.example.guidance.controller.QuestionView
+import com.example.guidance.Config
+import com.example.guidance.ui.components.QuestionView
 import com.example.guidance.model.CommentMode
-import com.example.guidance.model.QuestViewGenerator
+import com.example.guidance.ui.components.QuestViewGenerator
 import com.example.guidance.model.History
 import com.example.guidance.model.LastPageMode
 import com.example.guidance.model.OptionMode
@@ -36,7 +37,7 @@ class ResultScreen : ComponentActivity() {
             finish()
         }
 
-        val completedFile = File(filesDir, "usr/${this.fileName}")
+        val completedFile = File(filesDir, "${Config.USR_PATH}/${this.fileName}")
         // 문제 인스턴스 생성
         this.examInstance = QuestViewGenerator(filesDir, this.examName)
         if (!this.examInstance!!.fetchCompletedFile(completedFile)) {

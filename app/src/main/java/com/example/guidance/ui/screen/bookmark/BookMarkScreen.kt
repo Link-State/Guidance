@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import com.example.guidance.BookMark
-import com.example.guidance.controller.QuestionView
+import com.example.guidance.ui.components.QuestionView
 import com.example.guidance.model.CommentMode
 import com.example.guidance.model.LastPageMode
 import com.example.guidance.model.OptionMode
-import com.example.guidance.model.QuestViewGenerator
+import com.example.guidance.ui.components.QuestViewGenerator
 import com.example.guidance.ui.theme.GuidanceTheme
-import java.io.File
 
 class BookMarkScreen: ComponentActivity() {
     private var examName: String = ""

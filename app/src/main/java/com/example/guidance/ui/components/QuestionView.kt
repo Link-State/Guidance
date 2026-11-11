@@ -1,4 +1,4 @@
-package com.example.guidance.controller
+package com.example.guidance.ui.components
 
 import android.app.Activity
 import android.content.Intent
@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.guidance.BookMark
+import com.example.guidance.Config
 import com.example.guidance.model.CommentMode
 import com.example.guidance.model.LastPageMode
 import com.example.guidance.model.OptionMode
@@ -230,9 +231,7 @@ class QuestionView(
 
         // 옵션
         quest?.options?.let {
-            quest.options.optionMapping.keys.sorted().forEach { optNum ->
-                this@QuestionView.OptionParts(questNo, quest, optNum)
-            }
+            this@QuestionView.OptionParts(questNo, quest)
         }
 
         HorizontalDivider(modifier = Modifier.padding(horizontal = 32.dp, vertical = 32.dp), thickness = 1.dp)
@@ -300,112 +299,130 @@ class QuestionView(
 
     // 옵션
     @Composable
-    private fun OptionParts(questNo: Int, quest: Question, optNum: Int) {
-        var checked by rememberSaveable(questNo) { mutableIntStateOf(quest.options!!.getSelected()) }
+    private fun OptionParts(questNo: Int, quest: Question) {
+        var count by rememberSaveable(questNo) { mutableIntStateOf(0) }
 
-        var btnClickFx = {}
-        var numBtn = ButtonDefaults.buttonColors(containerColor = Color.Unspecified)
-        var txtDecor = TextDecoration.None
-        var fontWg = FontWeight.Normal
+        quest.options!!.optionMapping.keys.sorted().forEach { optNum ->
+            var checked by rememberSaveable(questNo) { mutableIntStateOf(quest.options.getSelected()) }
+            var btnClickFx = {}
+            var numBtn = ButtonDefaults.buttonColors(containerColor = Color.Unspecified)
+            var txtDecor = TextDecoration.None
+            var fontWg = FontWeight.Normal
 
-        // 시험 모드
-        if (this.OPTIONMODE == OptionMode.EXAM) {
-            btnClickFx = {
-                if (quest.options!!.isSelected(optNum)) {
-                    quest.options.deselect(optNum)
-                } else {
-                    quest.options.select(optNum)
+            // 시험 모드
+            if (this.OPTIONMODE == OptionMode.EXAM) {
+                btnClickFx = {
+                    if (quest.options.isSelected(optNum)) {
+                        quest.options.deselect(optNum)
+                    } else {
+                        quest.options.select(optNum)
+                    }
+                    checked = quest.options.getSelected()
+
+                    this@QuestionView.savePaper()
                 }
-                checked = quest.options.getSelected()
 
-                this@QuestionView.savePaper()
-            }
-
-            if (checked.and((2.0f).pow(optNum-1).toInt()) > 0) {
-                numBtn = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
-            }
-        }
-        // 해설지 모드
-        else if (this.OPTIONMODE == OptionMode.RESULT) {
-            // 정답인 옵션
-            if (quest.options!!.answerMapping.contains(optNum)) {
-                // 선택한 옵션
-                if (quest.options.isSelected(optNum)) {
-                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(110f, 0.41f, 0.49f))
+                if (checked.and((2.0f).pow(optNum-1).toInt()) > 0) {
+                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
                 }
-                // 선택 안한 옵션
+            }
+            // 해설지 모드
+            else if (this.OPTIONMODE == OptionMode.RESULT) {
+                // 정답인 옵션
+                if (quest.options.answerMapping.contains(optNum)) {
+                    // 선택한 옵션
+                    if (quest.options.isSelected(optNum)) {
+                        numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(110f, 0.41f, 0.49f))
+                    }
+                    // 선택 안한 옵션
+                    else {
+                        numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(193f, 0.42f, 0.59f))
+                    }
+                    fontWg = FontWeight.Bold
+                }
+                // 정답이 아닌 옵션
                 else {
-                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(193f, 0.42f, 0.59f))
-                }
-                fontWg = FontWeight.Bold
-            }
-            // 정답이 아닌 옵션
-            else {
-                // 선택한 옵션
-                if (quest.options.isSelected(optNum)) {
-                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(360f, 0.64f, 0.66f))
-                    txtDecor = TextDecoration.LineThrough
+                    // 선택한 옵션
+                    if (quest.options.isSelected(optNum)) {
+                        numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(360f, 0.64f, 0.66f))
+                        txtDecor = TextDecoration.LineThrough
+                    }
                 }
             }
-        }
-        // 누르면 바로 정답표시
-        else if (this.OPTIONMODE == OptionMode.IMMEDIATELY) {
+            // 누르면 바로 정답표시
+            else if (this.OPTIONMODE == OptionMode.IMMEDIATELY) {
+                btnClickFx = {
+                    if (quest.options.isSelected(optNum)) {
+                        quest.options.deselect(optNum)
+                        count--
+                    } else {
+                        quest.options.select(optNum)
+                        count++
+                    }
+                    checked = quest.options.getSelected()
+                }
 
-            // 구현해야함
-
-
-            // 정답인 옵션
-            if (quest.options!!.answerMapping.contains(optNum)) {
-                // 선택한 옵션
-                if (quest.options.isSelected(optNum)) {
-                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(110f, 0.41f, 0.49f))
-                }
-                // 선택 안한 옵션
-                else {
-                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(193f, 0.42f, 0.59f))
-                }
-                fontWg = FontWeight.Bold
-            }
-            // 정답이 아닌 옵션
-            else {
-                // 선택한 옵션
-                if (quest.options.isSelected(optNum)) {
-                    numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(360f, 0.64f, 0.66f))
-                    txtDecor = TextDecoration.LineThrough
-                }
-            }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = { btnClickFx() },
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(35.dp).align(Alignment.Top),
-                shape = RoundedCornerShape(5.dp),
-                colors = numBtn) {
-                Text(text = optNum.toString(), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            }
-            var optionContent by rememberSaveable(questNo) { mutableStateOf(quest.options!!.optionMapping[optNum]!!.content ) }
-            Row(modifier = Modifier.weight(1f).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (this@QuestionView.isEditMode) {
-                    val originOption = quest.options!!.optionMapping[optNum]!!.content
-                    TextField(value = optionContent,
-                        onValueChange = { input ->
-                            optionContent = input
-                            quest.changeState["OPTION_${optNum}"] = !originOption.contentEquals(optionContent)
-                            quest.options.optionMapping[optNum]!!.content = optionContent
+                // 정답 공개
+                if (count >= quest.options.answerMapping.size) {
+                    // 정답인 옵션
+                    if (quest.options.answerMapping.contains(optNum)) {
+                        // 선택한 옵션
+                        if (quest.options.isSelected(optNum)) {
+                            numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(110f, 0.41f, 0.49f))
                         }
-                    )
-                } else {
-                    Text(
-                        text = optionContent,
-                        textDecoration = txtDecor,
-                        fontWeight = fontWg)
+                        // 선택 안한 옵션
+                        else {
+                            numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(193f, 0.42f, 0.59f))
+                        }
+                        fontWg = FontWeight.Bold
+                    }
+                    // 정답이 아닌 옵션
+                    else {
+                        // 선택한 옵션
+                        if (quest.options.isSelected(optNum)) {
+                            numBtn = ButtonDefaults.buttonColors(containerColor = Color.hsv(360f, 0.64f, 0.66f))
+                            txtDecor = TextDecoration.LineThrough
+                        }
+                    }
+                }
+                // 정답 숨김
+                else {
+                    if (checked.and((2.0f).pow(optNum-1).toInt()) > 0) {
+                        numBtn = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth().padding(all = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = { btnClickFx() },
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.size(35.dp).align(Alignment.Top),
+                    shape = RoundedCornerShape(5.dp),
+                    colors = numBtn) {
+                    Text(text = optNum.toString(), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+                var optionContent by rememberSaveable(questNo) { mutableStateOf(quest.options.optionMapping[optNum]!!.content ) }
+                Row(modifier = Modifier.weight(1f).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (this@QuestionView.isEditMode) {
+                        val originOption = quest.options.optionMapping[optNum]!!.content
+                        TextField(value = optionContent,
+                            onValueChange = { input ->
+                                optionContent = input
+                                quest.changeState["OPTION_${optNum}"] = !originOption.contentEquals(optionContent)
+                                quest.options.optionMapping[optNum]!!.content = optionContent
+                            }
+                        )
+                    } else {
+                        Text(
+                            text = optionContent,
+                            textDecoration = txtDecor,
+                            fontWeight = fontWg)
+                    }
                 }
             }
         }
     }
-
 
     // 마지막 페이지 (남은 문제 수)
     @Composable
@@ -451,9 +468,13 @@ class QuestionView(
                 modifier = modifier,
                 onClick = {
                     isEnabled = false
-                    val result = examFinish()
-                    isEnabled = true
-                    if (result) {
+                    if (this@QuestionView.OPTIONMODE == OptionMode.EXAM) {
+                        val result = examFinish()
+                        isEnabled = true
+                        if (result) {
+                            this@QuestionView.activity.finish()
+                        }
+                    } else {
                         this@QuestionView.activity.finish()
                     }
                 },
@@ -550,7 +571,7 @@ class QuestionView(
                         picture = quest.altPicture.trim().replace("\n", "<#nbsp;>")
                     }
                     val newContent = "시험명 : ${this.examName}\n기출연도 : ${quest.examDate}\n과목 : ${quest.courseOrder}\n문제번호 : ${quest.examNum}\n문제지문 : ${quest.statement.trim()}\n사진 : ${picture}\n${optionContents}\n정답 : ${quest.options.answerOptionIdx}\n해설 : ${quest.comment.trim().replace("\n", "<#nbsp;>")}"
-                    val newAssets = File(this.activity.filesDir, "assets/exam/${this.examName}/${quest.fileName}")
+                    val newAssets = File(this.activity.filesDir, "${Config.EXAM_PATH}/${this.examName}/${quest.fileName}")
                     newAssets.writeText(newContent)
                 }
 
@@ -571,7 +592,7 @@ class QuestionView(
         }
         contents = contents.trim()
 
-        val undonePaperFile = File(this.activity.filesDir, "usr/undonepaper_${examName}.txt")
+        val undonePaperFile = File(this.activity.filesDir, Config.getUndoneFilePath(this.examName))
         undonePaperFile.writeText(contents)
         if (!this.hasUndonePaper) {
             this.hasUndonePaper = true
@@ -590,15 +611,15 @@ class QuestionView(
         var idx = 1
         val finishedTime = System.currentTimeMillis()
         while (idx < Int.MAX_VALUE) {
-            if (!File(this.activity.filesDir, "usr/${finishedTime}_${this.examName}_${idx}.txt").exists()) {
+            if (!File(this.activity.filesDir, "${Config.USR_PATH}/${finishedTime}_${this.examName}_${idx}.txt").exists()) {
                 break
             }
             idx++
         }
 
         // 파일명 변경
-        val oldFile = File(this.activity.filesDir, "usr/undonepaper_${this.examName}.txt")
-        val newFile = File(this.activity.filesDir, "usr/${finishedTime}_${this.examName}_${idx}.txt")
+        val oldFile = File(this.activity.filesDir, Config.getUndoneFilePath(this.examName))
+        val newFile = File(this.activity.filesDir, "${Config.USR_PATH}/${finishedTime}_${this.examName}_${idx}.txt")
         if (oldFile.exists()) {
             oldFile.renameTo(newFile)
 

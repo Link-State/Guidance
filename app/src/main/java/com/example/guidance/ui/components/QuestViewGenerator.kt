@@ -1,9 +1,12 @@
-package com.example.guidance.model
+package com.example.guidance.ui.components
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.guidance.BookMark
+import com.example.guidance.Config
+import com.example.guidance.model.ExamMeta
+import com.example.guidance.model.Question
 import java.io.File
 
 class QuestViewGenerator(
@@ -12,8 +15,6 @@ class QuestViewGenerator(
 ) {
     // 시험 메타정보 불러오기
     val meta: ExamMeta = ExamMeta(this.filesDir, this.examName)
-
-    private val questFileNameRegex = "[0-9]{4}-[0-9]{2}-[0-9]{2}#([0-9]*).txt".toRegex()
 
     private val questions: MutableList<Question> = mutableListOf()
     private var isCompleted: Boolean by mutableStateOf(false)
@@ -24,8 +25,8 @@ class QuestViewGenerator(
         val questListPerCourse = mutableMapOf<Int, MutableList<String>>()
 
         // 과목별 기출문제파일 분류
-        File(this.filesDir, "assets/exam/${this.examName}/").list()?.forEach { fileName ->
-            this.questFileNameRegex.find(fileName)?.groups[1]?.value?.let { strNum ->
+        File(this.filesDir, "${Config.EXAM_PATH}/${this.examName}/").list()?.forEach { fileName ->
+            Config.questionFileNameRegex.toRegex().find(fileName)?.groups[1]?.value?.let { strNum ->
                 var num = strNum.toInt()
                 if (num > this.meta.questAmount) {
                     num %= this.meta.questAmount
@@ -48,7 +49,15 @@ class QuestViewGenerator(
                 val gotcha = questListPerCourse[key]!!.indices.random()
                 val questFileName = questListPerCourse[key]!![gotcha]
                 questListPerCourse[key]!!.removeAt(gotcha)
-                questions.add(Question(this.meta.optionAmount, this.examName, this.filesDir, questFileName, questNo))
+                questions.add(
+                    Question(
+                        this.meta.optionAmount,
+                        this.examName,
+                        this.filesDir,
+                        questFileName,
+                        questNo
+                    )
+                )
                 questNo++
             }
         }
@@ -56,7 +65,7 @@ class QuestViewGenerator(
 
     // 기존 미완료 문제 불러오기
     fun fetchUndoneFile(): Boolean {
-        val undonePaperFile = File(this.filesDir, "usr/undonepaper_${this.examName}.txt")
+        val undonePaperFile = File(this.filesDir, Config.getUndoneFilePath(this.examName))
         return this.fetchFile(undonePaperFile)
     }
 
@@ -86,7 +95,17 @@ class QuestViewGenerator(
                 val fileName = token[0].trim()
                 val randomMapping = match[1]!!.value.split(",").map { i -> i.toInt() }.toTypedArray()
                 val prevMarker = token[2].trim().toInt()
-                this.questions.add(Question(this.meta.optionAmount, this.examName, this.filesDir, fileName, questNo, prevMarker, randomMapping))
+                this.questions.add(
+                    Question(
+                        this.meta.optionAmount,
+                        this.examName,
+                        this.filesDir,
+                        fileName,
+                        questNo,
+                        prevMarker,
+                        randomMapping
+                    )
+                )
                 questNo++
             }
         }
@@ -103,7 +122,15 @@ class QuestViewGenerator(
         }
 
         for (i in questionFileNames.indices) {
-            this.questions.add(Question(this.meta.optionAmount, this.examName, this.filesDir, questionFileNames[i], i+1))
+            this.questions.add(
+                Question(
+                    this.meta.optionAmount,
+                    this.examName,
+                    this.filesDir,
+                    questionFileNames[i],
+                    i
+                )
+            )
         }
 
         return true

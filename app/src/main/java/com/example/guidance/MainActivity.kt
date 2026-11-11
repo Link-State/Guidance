@@ -3,6 +3,7 @@ package com.example.guidance
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -79,32 +80,29 @@ class MainActivity : ComponentActivity() {
     }
 
     fun getSettings() {
-        val settingFile = File(filesDir, "setting.txt")
-
-        if (!settingFile.exists()) {
-            settingFile.writeText("초기 assets 불러오기 : true\n")
+        val configResult = Config.load(this.filesDir)
+        if (configResult > 0) {
+            Toast.makeText(this, "설정파일 로드 오류 : ${configResult}", Toast.LENGTH_LONG).show()
         }
-
-        val settings = settingFile.readText().split("\n")
-        initAssetsLoad = settings[0].split(":")[1].trim().contentEquals("true")
+        initAssetsLoad = Config.initAssetsLoad
     }
 
     fun loadingAssets() {
         // 폴더 생성
-        val internalAssets = File(filesDir, "assets/")
+        val internalAssets = File(filesDir, "${Config.ASSET_PATH}/")
         if (!internalAssets.exists()) {
             internalAssets.mkdirs()
         }
 
-        val internalUSER = File(filesDir, "usr/")
+        val internalUSER = File(filesDir, "${Config.USR_PATH}/")
         if (!internalUSER.exists()) {
             internalUSER.mkdirs()
         }
 
         // asset폴더 내부저장소로 복사
-        copyAssetFolder("exam", File(filesDir, "assets/exam"))
-        copyAssetFolder("image", File(filesDir, "assets/image"))
-        copyAssetFolder("meta", File(filesDir, "assets/meta"))
+        copyAssetFolder("exam", File(filesDir, Config.EXAM_PATH))
+        copyAssetFolder("image", File(filesDir, Config.IMAGE_PATH))
+        copyAssetFolder("meta", File(filesDir, Config.META_PATH))
     }
 
     fun enterHome() {

@@ -13,14 +13,13 @@ class BookMark(
     init {
         if (this.examName.isNotEmpty()) {
             // 북마크 정보 추출
-            val bookmarkFile = File(this.filesDir, "usr/${this.examName}_bookmark.txt")
+            val bookmarkFile = File(this.filesDir, Config.getBookmarkFilePath(this.examName))
             if (!bookmarkFile.exists()) {
                 bookmarkFile.writeText("")
             }
 
             val content = bookmarkFile.readText()
-            val regex = "([0-9]{4}-[0-9]{2}-[0-9]{2}#[0-9]*.txt) ([0-9]*)".toRegex()
-            regex.findAll(content).forEach { matchResult ->
+            Config.bookmarkRegex.toRegex().findAll(content).forEach { matchResult ->
                 val groups = matchResult.groupValues
                 val fileName = groups[1].trim()
                 val localTime = groups[2].trim().toLong()
@@ -70,7 +69,7 @@ class BookMark(
     }
 
     private fun saveBookmark() {
-        val bookmarkFile = File(this.filesDir, "usr/${this.examName}_bookmark.txt")
+        val bookmarkFile = File(this.filesDir, Config.getBookmarkFilePath(this.examName))
         bookmarkFile.writeText("")
 
         val sortedBookmark = this.bookmark.toList().sortedByDescending { it.second }.toMap()

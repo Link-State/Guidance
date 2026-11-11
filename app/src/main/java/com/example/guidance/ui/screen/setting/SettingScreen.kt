@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -44,7 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,9 +59,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.core.net.toUri
+import com.example.guidance.Config
 import com.example.guidance.model.FolderPickerContract
 import com.example.guidance.model.PathParameter
 import com.example.guidance.ui.theme.GuidanceTheme
+import kotlin.system.exitProcess
 
 class SettingScreen : ComponentActivity() {
     private var initAssetsLoad by mutableStateOf(true)
@@ -177,30 +182,30 @@ class SettingScreen : ComponentActivity() {
                             Toast.makeText(this@SettingScreen, "실패 : 롤리팝 미만 버전 사용", Toast.LENGTH_LONG).show()
                         }
                         2 -> {
-                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /assets 폴더 없음", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /${Config.ASSET_PATH} 폴더 없음", Toast.LENGTH_LONG).show()
                         }
                         3 -> {
-                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /assets/exam 폴더 없음", Toast.LENGTH_LONG)
+                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /${Config.EXAM_PATH} 폴더 없음", Toast.LENGTH_LONG)
                                 .show()
                         }
                         4 -> {
-                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /assets/image 폴더 없음", Toast.LENGTH_LONG)
+                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /${Config.IMAGE_PATH} 폴더 없음", Toast.LENGTH_LONG)
                                 .show()
                         }
                         5 -> {
-                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /assets/meta 폴더 없음", Toast.LENGTH_LONG)
+                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /${Config.META_PATH} 폴더 없음", Toast.LENGTH_LONG)
                                 .show()
                         }
                         6 -> {
-                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /usr 폴더 없음", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /${Config.USR_PATH} 폴더 없음", Toast.LENGTH_LONG).show()
                         }
                         7 -> {
-                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 /setting.txt 파일 없음", Toast.LENGTH_LONG)
+                            Toast.makeText(this@SettingScreen, "실패 : 불러올 폴더에 ${Config.SETTING_PATH} 파일 없음", Toast.LENGTH_LONG)
                                 .show()
                         }
                         8 -> {
                             updateBtnState()
-                            Toast.makeText(this@SettingScreen, "assets, usr 덮어쓰기 완료, setting.txt 불러오기 실패", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@SettingScreen, "${Config.ASSET_PATH}, ${Config.USR_PATH} 덮어쓰기 완료, ${Config.SETTING_PATH} 불러오기 실패", Toast.LENGTH_LONG).show()
                         }
                     }
                     savingAssets = false
@@ -245,7 +250,7 @@ class SettingScreen : ComponentActivity() {
                 maxItemsInEachColumn = 10
             ) {
                 // 전체 assets
-                Text(text = "일반 assets 관리", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Text(text = "일반 ${Config.ASSET_PATH} 관리", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -256,12 +261,13 @@ class SettingScreen : ComponentActivity() {
                         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "초기 assets 로드")
+                        Text(text = "초기 ${Config.ASSET_PATH} 로드")
                         Switch(
                             checked = initAssetsLoad,
                             onCheckedChange = {
                                 initAssetsLoad = it
-                                saveSetting()
+                                Config.initAssetsLoad = initAssetsLoad
+                                Config.save(this@SettingScreen.filesDir)
                             }
                         )
                     }
@@ -275,14 +281,14 @@ class SettingScreen : ComponentActivity() {
                             exportAssetPicker.launch(
                                 PathParameter(
                                     "content://com.android.externalstorage.documents/tree/primary%3ADownload".toUri(),
-                                    listOf("assets/exam", "assets/image")
+                                    listOf(Config.EXAM_PATH, Config.IMAGE_PATH)
                                 )
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(111f, 0.57f, 0.36f)),
                         shape = RoundedCornerShape(5.dp)
                     ) {
-                        Text(text = "assets 내보내기")
+                        Text(text = "${Config.ASSET_PATH} 내보내기")
                     }
 
                     // assets 추가
@@ -301,7 +307,7 @@ class SettingScreen : ComponentActivity() {
                         colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(129f, 0.57f, 0.36f)),
                         shape = RoundedCornerShape(5.dp)
                     ) {
-                        Text(text = "assets 불러오기")
+                        Text(text = "${Config.ASSET_PATH} 불러오기")
                     }
 
                     // assets 초기화
@@ -310,7 +316,7 @@ class SettingScreen : ComponentActivity() {
                         enabled = !savingAssets,
                         onClick = {
                             savingAssets = true
-                            alertMsg = "모든 asset을 삭제하고 초기 상태로 복구할까요? 이 작업은 앱의 재시작이 필요합니다."
+                            alertMsg = "모든 ${Config.ASSET_PATH}을 삭제하고 초기 상태로 복구할까요? 이 작업은 앱의 재시작이 필요합니다."
                             dismissBtnMsg = "취소"
                             confirmBtnMsg = "초기화"
                             confirmEvent = { resetAssets() }
@@ -320,14 +326,14 @@ class SettingScreen : ComponentActivity() {
                         colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(0f, 0.84f, 0.73f)),
                         shape = RoundedCornerShape(5.dp)
                     ) {
-                        Text(text = "assets 초기화")
+                        Text(text = "${Config.ASSET_PATH} 초기화")
                     }
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 96.dp, vertical = 16.dp), thickness = 1.dp)
 
                 // 개별 assets
-                Text(text = "개별 assets 관리", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Text(text = "개별 ${Config.ASSET_PATH} 관리", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -362,7 +368,7 @@ class SettingScreen : ComponentActivity() {
                                 enabled = !savingAssets,
                                 onClick = {
                                     savingAssets = true
-                                    exportAssetPicker.launch(PathParameter("content://com.android.externalstorage.documents/tree/primary%3ADownload".toUri(), listOf("assets/exam/${selectedAssetExam}", "assets/image/${selectedAssetExam}")))
+                                    exportAssetPicker.launch(PathParameter("content://com.android.externalstorage.documents/tree/primary%3ADownload".toUri(), listOf("${Config.EXAM_PATH}/${selectedAssetExam}", "${Config.IMAGE_PATH}/${selectedAssetExam}")))
                                 },
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(145f, 0.57f, 0.36f)),
@@ -375,7 +381,7 @@ class SettingScreen : ComponentActivity() {
                                 modifier = Modifier.height(30.dp),
                                 enabled = !savingAssets,
                                 onClick = {
-                                    alertMsg = "$selectedAssetExam 관련 asset을 삭제할까요?"
+                                    alertMsg = "$selectedAssetExam 관련 ${Config.ASSET_PATH}을 삭제할까요?"
                                     dismissBtnMsg = "취소"
                                     confirmBtnMsg = "삭제"
                                     confirmEvent = {
@@ -397,7 +403,7 @@ class SettingScreen : ComponentActivity() {
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 96.dp, vertical = 16.dp), thickness = 1.dp)
 
                 // meta 수정
-                Text(text = "meta 설정", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Text(text = "${File(Config.META_PATH).name} 설정", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -409,7 +415,7 @@ class SettingScreen : ComponentActivity() {
                         Button(
                             modifier = Modifier.height(40.dp),
                             onClick = {
-                                openEditor("assets/meta/${key}.txt", if (!metaFileList[key]!!) {"문제 수 : 15\n과목 : 일반A;일반B;일반C\n과목 당 문제 수 : 3;5;7\n선지 수 : 4"} else {""})
+                                openEditor("${Config.META_PATH}/${key}.txt", if (!metaFileList[key]!!) {"문제 수 : 15\n과목 : 일반A;일반B;일반C\n과목 당 문제 수 : 3;5;7\n선지 수 : 4"} else {""})
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = if (metaFileList[key]!!) {existFile} else {notExistFile}),
                             shape = RoundedCornerShape(5.dp)
@@ -422,7 +428,7 @@ class SettingScreen : ComponentActivity() {
 
             // usr 설정
             HorizontalDivider(modifier = Modifier.padding(top = 64.dp, bottom = 12.dp, start = 32.dp, end = 32.dp), thickness = 2.dp)
-            Text(text = "usr", fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            Text(text = "${Config.USR_PATH}", fontWeight = FontWeight.Bold, fontSize = 24.sp)
             HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 12.dp, start = 32.dp, end = 32.dp), thickness = 2.dp)
             FlowColumn(
                 modifier = Modifier.fillMaxWidth().padding(5.dp),
@@ -431,7 +437,7 @@ class SettingScreen : ComponentActivity() {
                 maxItemsInEachColumn = 10
             ) {
                 // usr
-                Text(text = "  시험별 usr 설정", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Text(text = "  시험별 ${Config.USR_PATH} 설정", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -466,7 +472,7 @@ class SettingScreen : ComponentActivity() {
                             Button(
                                 modifier = Modifier.height(30.dp),
                                 onClick = {
-                                    openEditor("usr/${fileName}")
+                                    openEditor("${Config.USR_PATH}/${fileName}")
                                 },
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(173f, 0.57f, 0.36f)),
@@ -534,6 +540,199 @@ class SettingScreen : ComponentActivity() {
                         }
                     }
                 }
+
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 96.dp, vertical = 16.dp), thickness = 1.dp)
+
+                // 정규표현식
+                Text(text = "정규표현식", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+                ) {
+                    var examFileNameRegex by remember { mutableStateOf(Config.questionFileNameRegex) }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(5.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = examFileNameRegex,
+                            modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { focusState ->
+                                if (!focusState.isFocused && !Config.questionFileNameRegex.contentEquals(examFileNameRegex)) {
+                                    Config.questionFileNameRegex = examFileNameRegex
+                                    Config.save(this@SettingScreen.filesDir)
+                                }
+                            },
+                            label = {
+                                Text(text = "파일명")
+                            },
+                            onValueChange = { input ->
+                                examFileNameRegex = input
+                            },
+                            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 14.sp),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+                    }
+                    var examOptionRegex by remember { mutableStateOf(Config.examOptionRegex) }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(5.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = examOptionRegex,
+                            modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { focusState ->
+                                if (!focusState.isFocused && !Config.examOptionRegex.contentEquals(examOptionRegex)) {
+                                    Config.examOptionRegex = examOptionRegex
+                                    Config.save(this@SettingScreen.filesDir)
+                                }
+                            },
+                            label = {
+                                Text(text = "문제 옵션")
+                            },
+                            onValueChange = { input ->
+                                examOptionRegex = input
+                            },
+                            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 14.sp),
+                            shape = RoundedCornerShape(10.dp),
+                            prefix = {
+                                Text(
+                                    text = $$"${for (옵션번호 in (1 ... 옵션갯수))}",
+                                    fontSize = 14.sp,
+                                    lineHeight = 14.sp
+                                )
+                            },
+                            singleLine = true
+                        )
+                    }
+                    var examRegexPrefix by remember { mutableStateOf(Config.examRegex.split("<!OPTION_REGEX>")[0].replace("<!OPTION_REGEX>", "")) }
+                    var examRegexPostfix by remember { mutableStateOf(Config.examRegex.split("<!OPTION_REGEX>")[1]) }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(5.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = examRegexPrefix,
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                                if (!focusState.isFocused && !Config.examRegex.split("<!OPTION_REGEX>")[0].replace("<!OPTION_REGEX>", "").contentEquals(examRegexPrefix)) {
+                                    Config.examRegex = "${examRegexPrefix.replace("<!OPTION_REGEX>", "")}<!OPTION_REGEX>${examRegexPostfix.replace("<!OPTION_REGEX>", "")}"
+                                    Config.save(this@SettingScreen.filesDir)
+                                }
+                            },
+                            label = {
+                                Text(text = "문제 내용")
+                            },
+                            onValueChange = { input ->
+                                examRegexPrefix = input
+                            },
+                            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 14.sp),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+                        TextField(
+                            value = examRegexPostfix,
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                                if (!focusState.isFocused && !Config.examRegex.split("<!OPTION_REGEX>")[1].contentEquals(examRegexPostfix)) {
+                                    Config.examRegex = "${examRegexPrefix.replace("<!OPTION_REGEX>", "")}<!OPTION_REGEX>${examRegexPostfix.replace("<!OPTION_REGEX>", "")}"
+                                    Config.save(this@SettingScreen.filesDir)
+                                }
+                            },
+                            label = {
+                                Text(text = " ")
+                            },
+                            onValueChange = { input ->
+                                examRegexPostfix = input
+                            },
+                            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 14.sp),
+                            shape = RoundedCornerShape(10.dp),
+                            prefix = {
+                                Text(
+                                    text = $$"${문제 옵션 정규식}",
+                                    fontSize = 14.sp,
+                                    lineHeight = 14.sp
+                                )
+                            },
+                            singleLine = true
+                        )
+                    }
+                    var bookmarkRegex by remember { mutableStateOf(Config.bookmarkRegex) }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(5.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = bookmarkRegex,
+                            modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { focusState ->
+                                if (!focusState.isFocused && !Config.bookmarkRegex.contentEquals(bookmarkRegex)) {
+                                    Config.bookmarkRegex = bookmarkRegex
+                                    Config.save(this@SettingScreen.filesDir)
+                                }
+                            },
+                            label = {
+                                Text(text = "북마크")
+                            },
+                            onValueChange = { input ->
+                                bookmarkRegex = input
+                            },
+                            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 14.sp),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+                    }
+                    var historyRegex by remember { mutableStateOf(Config.historyRegex) }
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(5.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = historyRegex,
+                            modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { focusState ->
+                                if (!focusState.isFocused && !Config.historyRegex.contentEquals(historyRegex)) {
+                                    Config.historyRegex = historyRegex
+                                    Config.save(this@SettingScreen.filesDir)
+                                }
+                            },
+                            label = {
+                                Text(text = "오답 기록표")
+                            },
+                            onValueChange = { input ->
+                                historyRegex = input
+                            },
+                            textStyle = TextStyle(fontSize = 14.sp, lineHeight = 14.sp),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(5.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            modifier = Modifier.height(40.dp),
+                            enabled = !savingAssets,
+                            onClick = {
+                                savingAssets = true
+                                alertMsg = "모든 설정을 초기상태로 되돌립니다. 이 작업을 완료 후 앱이 재시작 됩니다."
+                                dismissBtnMsg = "취소"
+                                confirmBtnMsg = "되돌리기"
+                                confirmEvent = { resetSetting() }
+                                confirmTxtCor = Color.hsv(0f, 0.84f, 0.73f)
+                                hasAlert = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(0f, 0.84f, 0.73f)),
+                            shape = RoundedCornerShape(7.dp)
+                        ) {
+                            Text(text = "설정 초기화")
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(modifier = Modifier.padding(top = 64.dp, bottom = 12.dp, start = 32.dp, end = 32.dp), thickness = 2.dp)
@@ -583,16 +782,17 @@ class SettingScreen : ComponentActivity() {
         }
     }
 
+
     private fun importAllData(sourceUri: Uri): Int {
         val sourceDir = DocumentFile.fromTreeUri(this@SettingScreen, sourceUri) ?: return 1
-        val destAssetsDir = File(filesDir, "assets")
-        val destUsrDir = File(filesDir, "usr")
-        val destSettingFile = File(filesDir, "setting.txt")
+        val destAssetsDir = File(filesDir, Config.ASSET_PATH)
+        val destUsrDir = File(filesDir, Config.USR_PATH)
+        val destSettingFile = File(filesDir, Config.SETTING_PATH)
 
         // assets 폴더 존재 확인
         var sourceAssetsFolder: DocumentFile? = null
         for (file in sourceDir.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("assets")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(Config.ASSET_PATH)) {
                 sourceAssetsFolder = file
                 break
             }
@@ -604,7 +804,7 @@ class SettingScreen : ComponentActivity() {
         // assets 폴더 내 exam 폴더 존재 확인
         var sourceExamFolder: DocumentFile? = null
         for (file in sourceAssetsFolder.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("exam")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(File(Config.EXAM_PATH).name)) {
                 sourceExamFolder = file
                 break
             }
@@ -616,7 +816,7 @@ class SettingScreen : ComponentActivity() {
         // assets 폴더 내 image 폴더 존재 확인
         var sourceImageFolder: DocumentFile? = null
         for (file in sourceAssetsFolder.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("image")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(File(Config.IMAGE_PATH).name)) {
                 sourceImageFolder = file
                 break
             }
@@ -628,7 +828,7 @@ class SettingScreen : ComponentActivity() {
         // assets 폴더 내 meta 폴더 존재 확인
         var sourceMetaFolder: DocumentFile? = null
         for (file in sourceAssetsFolder.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("meta")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(File(Config.META_PATH).name)) {
                 sourceMetaFolder = file
                 break
             }
@@ -640,7 +840,7 @@ class SettingScreen : ComponentActivity() {
         // usr 폴더 존재 확인
         var sourceUsrFolder: DocumentFile? = null
         for (file in sourceDir.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("usr")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(Config.USR_PATH)) {
                 sourceUsrFolder = file
                 break
             }
@@ -652,7 +852,7 @@ class SettingScreen : ComponentActivity() {
         // setting.txt 파일 존재 확인
         var sourceSettingFile: DocumentFile? = null
         for (file in sourceDir.listFiles()) {
-            if (file.isFile && !file.name.isNullOrEmpty() && file.name.contentEquals("setting.txt")) {
+            if (file.isFile && !file.name.isNullOrEmpty() && file.name.contentEquals(Config.SETTING_PATH)) {
                 sourceSettingFile = file
                 break
             }
@@ -662,9 +862,9 @@ class SettingScreen : ComponentActivity() {
         }
 
         // 모두 삭제
-        deleteDirectory(File(filesDir, "assets"))
-        deleteDirectory(File(filesDir, "usr"))
-        File(filesDir, "setting.txt").delete()
+        deleteDirectory(File(filesDir, Config.ASSET_PATH))
+        deleteDirectory(File(filesDir, Config.USR_PATH))
+        File(filesDir, Config.SETTING_PATH).delete()
 
         // 폴더 재생성
         destAssetsDir.mkdirs()
@@ -682,25 +882,25 @@ class SettingScreen : ComponentActivity() {
     }
 
     private fun exportAllData(destUri: Uri) {
-        val assetsDir = File(filesDir, "assets")
+        val assetsDir = File(filesDir, Config.ASSET_PATH)
         if (!assetsDir.exists() || !assetsDir.isDirectory) {
             return
         }
 
-        val usrDir = File(filesDir, "usr")
+        val usrDir = File(filesDir, Config.USR_PATH)
         if (!usrDir.exists() || !usrDir.isDirectory) {
             return
         }
 
-        val settingFile = File(filesDir, "setting.txt")
+        val settingFile = File(filesDir, Config.SETTING_PATH)
         if (!settingFile.exists() || !settingFile.isFile) {
             return
         }
 
         var newFolder = DocumentFile.fromTreeUri(this, destUri) ?: return
-        newFolder = newFolder.findFile("Guidance")?.takeIf { it.isDirectory } ?: newFolder.createDirectory("Guidance") ?: return
-        val newAssets = newFolder.findFile("assets")?.takeIf { it.isDirectory } ?: newFolder.createDirectory("assets") ?: return
-        val newUsr = newFolder.findFile("usr")?.takeIf { it.isDirectory } ?: newFolder.createDirectory("usr") ?: return
+        newFolder = newFolder.findFile(Config.APP_NAME)?.takeIf { it.isDirectory } ?: newFolder.createDirectory(Config.APP_NAME) ?: return
+        val newAssets = newFolder.findFile(Config.ASSET_PATH)?.takeIf { it.isDirectory } ?: newFolder.createDirectory(Config.ASSET_PATH) ?: return
+        val newUsr = newFolder.findFile(Config.USR_PATH)?.takeIf { it.isDirectory } ?: newFolder.createDirectory(Config.USR_PATH) ?: return
 
         copyDirectory(assetsDir, newAssets)
         copyDirectory(usrDir, newUsr)
@@ -715,8 +915,8 @@ class SettingScreen : ComponentActivity() {
     private fun deleteAsset(assetName: String) {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                deleteDirectory(File(filesDir, "assets/exam/${assetName}"))
-                deleteDirectory(File(filesDir, "assets/image/${assetName}"))
+                deleteDirectory(File(filesDir, "${Config.EXAM_PATH}/${assetName}"))
+                deleteDirectory(File(filesDir, "${Config.IMAGE_PATH}/${assetName}"))
             }
             withContext(Dispatchers.Main) {
                 updateBtnState()
@@ -729,25 +929,26 @@ class SettingScreen : ComponentActivity() {
     private fun resetAssets() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
-                deleteDirectory(File(filesDir, "assets/exam"))
-                deleteDirectory(File(filesDir, "assets/image"))
+                deleteDirectory(File(filesDir, Config.EXAM_PATH))
+                deleteDirectory(File(filesDir, Config.IMAGE_PATH))
             }
             withContext(Dispatchers.Main) {
                 savingAssets = false
                 initAssetsLoad = true
-                saveSetting()
+                Config.initAssetsLoad = initAssetsLoad
+                Config.save(this@SettingScreen.filesDir)
                 Toast.makeText(this@SettingScreen, "초기화 완료, 앱을 재시작 해주세요.", Toast.LENGTH_LONG).show()
 
-                ActivityCompat.finishAffinity(this@SettingScreen)
-                finishAffinity()
+                this@SettingScreen.setResult(Activity.RESULT_CANCELED)
+                this@SettingScreen.finishAffinity()
             }
         }
     }
 
     private fun importAsset(sourceUri: Uri): Boolean {
         val sourceDir = DocumentFile.fromTreeUri(this@SettingScreen, sourceUri) ?: return false
-        val destExamDir = File(filesDir, "assets/exam")
-        val destImageDir = File(filesDir, "assets/image")
+        val destExamDir = File(filesDir, Config.EXAM_PATH)
+        val destImageDir = File(filesDir, Config.IMAGE_PATH)
 
         if (destExamDir.exists()) {
             destExamDir.mkdirs()
@@ -760,7 +961,7 @@ class SettingScreen : ComponentActivity() {
         // exam 폴더 존재 확인
         var sourceExamFolder: DocumentFile? = null
         for (file in sourceDir.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("exam")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(File(Config.EXAM_PATH).name)) {
                 sourceExamFolder = file
                 break
             }
@@ -772,7 +973,7 @@ class SettingScreen : ComponentActivity() {
         // image 폴더 존재 확인
         var sourceImageFolder: DocumentFile? = null
         for (file in sourceDir.listFiles()) {
-            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals("image")) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(File(Config.IMAGE_PATH).name)) {
                 sourceImageFolder = file
                 break
             }
@@ -792,11 +993,25 @@ class SettingScreen : ComponentActivity() {
         }
 
         var newFolder = DocumentFile.fromTreeUri(this, destUri) ?: return
-        ("Guidance/$sourceDirName").split("/").forEach { path ->
+        ("${Config.APP_NAME}/${sourceDirName}").split("/").forEach { path ->
             newFolder = newFolder.findFile(path)?.takeIf { it.isDirectory } ?: newFolder.createDirectory(path) ?: return
         }
 
         copyDirectory(sourceDir, newFolder)
+    }
+
+    private fun resetSetting() {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                Config.reset(this@SettingScreen.filesDir)
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(this@SettingScreen, "설정 초기화 완료, 앱을 재시작 해주세요.", Toast.LENGTH_LONG).show()
+
+                this@SettingScreen.setResult(Activity.RESULT_CANCELED)
+                this@SettingScreen.finishAffinity()
+            }
+        }
     }
 
     private fun deleteDirectory(target: File) {
@@ -851,16 +1066,6 @@ class SettingScreen : ComponentActivity() {
         editorActivityLauncher.launch(intent)
     }
 
-    fun saveSetting() {
-        val settingFile = File(filesDir, "setting.txt")
-
-        if (!settingFile.exists()) {
-            settingFile.writeText("초기 assets 불러오기 : true\n")
-        }
-
-        settingFile.writeText("초기 assets 불러오기 : $initAssetsLoad\n")
-    }
-
     fun updateBtnState() {
         getExamList()
         if (examList.isNotEmpty()) {
@@ -877,18 +1082,11 @@ class SettingScreen : ComponentActivity() {
     }
 
     fun getSettings() {
-        val settingFile = File(filesDir, "setting.txt")
-
-        if (!settingFile.exists()) {
-            settingFile.writeText("초기 assets 불러오기 : true\n")
-        }
-
-        val settings = settingFile.readText().split("\n")
-        initAssetsLoad = settings[0].split(":")[1].trim().contentEquals("true")
+        initAssetsLoad = Config.initAssetsLoad
     }
 
     fun getExamList() {
-        val examFolder = File(filesDir, "assets/exam/")
+        val examFolder = File(filesDir, "${Config.EXAM_PATH}/")
 
         if (!examFolder.exists()) {
             examFolder.mkdirs()
@@ -901,7 +1099,7 @@ class SettingScreen : ComponentActivity() {
     }
 
     fun getUsrFileList(examName: String) {
-        val usrFolder = File(filesDir, "usr/")
+        val usrFolder = File(filesDir, "${Config.USR_PATH}/")
 
         if (!usrFolder.exists()) {
             usrFolder.mkdirs()
@@ -909,20 +1107,20 @@ class SettingScreen : ComponentActivity() {
 
         usrFileList.clear()
         usrFolder.list()!!.forEach { file ->
-            if (file.contains("undonepaper_${examName}.txt")) {
+            if (file.contains(File(Config.getUndoneFilePath(examName)).name)) {
                 usrFileList.add(file)
             }
             if (file.contains("[0-9]{13}_${examName}_[0-9]{1,13}[.]txt".toRegex())) {
                 usrFileList.add(file)
             }
-            if (file.contains("${examName}_history.txt")) {
+            if (file.contains(File(Config.getHistoryFilePath(examName)).name)) {
                 usrFileList.add(file)
             }
         }
     }
 
     fun getMetaFileList() {
-        val metaFolder = File(filesDir, "assets/meta/")
+        val metaFolder = File(filesDir, "${Config.META_PATH}/")
 
         if (metaFolder.exists()) {
             metaFolder.mkdirs()

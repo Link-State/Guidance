@@ -1,5 +1,6 @@
 package com.example.guidance.model
 
+import com.example.guidance.Config
 import java.io.File
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -15,19 +16,18 @@ class ScoreLibrary(
     private val filesDir: File,
     val examName: String
 ) {
-    public val history = mutableMapOf<String, History>()
-    private val historyRegex = "([0-9]{4}-[0-9]{2}-[0-9]{2}#[0-9]+[.]txt)\\s([0-9]{4}-[0-9]{2}-[0-9]{2}\\s[0-9]{2}:[0-9]{2}:[0-9]{2})\\s([0-9]+)\\s([0-9]+)\r?\n".toRegex()
+    val history = mutableMapOf<String, History>()
 
     //
     init {
-        val historyFile = File(this.filesDir, "usr/${this.examName}_history.txt")
+        val historyFile = File(this.filesDir, Config.getHistoryFilePath(this.examName))
         if (!historyFile.exists()) {
             historyFile.writeText("")
         }
 
         val historyContent = historyFile.readText()
         if (historyContent.isNotEmpty()) {
-            historyRegex.findAll(historyContent).forEach { line ->
+            Config.historyRegex.toRegex().findAll(historyContent).forEach { line ->
                 val fileName = line.groups[1]?.value
                 val formattedDate = line.groups[2]?.value
                 val accWrong = line.groups[3]?.value?.toIntOrNull()
@@ -43,7 +43,7 @@ class ScoreLibrary(
 
     // 기존 파일 덮어쓰기 후 저장
     fun saveHistories() {
-        val histFile = File(this.filesDir, "usr/${this.examName}_history.txt")
+        val histFile = File(this.filesDir, Config.getHistoryFilePath(this.examName))
         histFile.writeText("")
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         this.history.keys.forEach { key ->

@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.example.guidance.Config
 import java.io.File
 import kotlin.collections.set
 import kotlin.math.pow
@@ -28,16 +29,10 @@ class Question(
     public var comment: String = ""
     public val changeState: MutableMap<String, Boolean> = mutableMapOf()
 
-    // 정규표현식 생성
-    private val optionRegex = (List<String>(this.optionAmount) { opc ->
-        "\r?\n${opc+1}번 : (.*)"
-    }).joinToString(separator = "")
-    val examRegex = "시험명 : ${this.examName}\r?\n기출연도 : ([0-9]{4}-[0-9]{2}-[0-9]{2})\r?\n과목 : ([0-9]{1,3})\r?\n문제번호 : ([0-9]{1,4})\r?\n문제지문 : (.*)\r?\n사진 : (.*)${this.optionRegex}\r?\n정답 : ([0-9]*)\r?\n해설 : (.*)".toRegex()
-
     init {
         // 문제 파싱
-        val contents = File(this.filesDir, "assets/exam/${this.examName}/${this.fileName}").readText()
-        val match = this.examRegex.find(contents)?.groups
+        val contents = File(this.filesDir, "${Config.EXAM_PATH}/${this.examName}/${this.fileName}").readText()
+        val match = Config.getQuestContentRegex(this.optionAmount).find(contents)?.groups
         if (match != null) {
             this.examDate = match[1]?.value ?: "None"
             this.courseOrder = match[2]?.value?.trim()?.toIntOrNull() ?: 0
@@ -67,7 +62,7 @@ class Question(
             this.comment = (match[7+optionMapping.size]?.value ?: "None").replace("<#nbsp;>", "\n").trim()
 
             if (this.pictureUniqueTag.contains("<!PICTURE@image[0-9]{1,3}>".toRegex())) {
-                val inputStream = File(this.filesDir, "assets/image/${this.examName}/${this.examDate.replace("-", "")}/${this.pictureUniqueTag.replace("<!PICTURE@", "").replace(">", "").trim()}.png").inputStream()
+                val inputStream = File(this.filesDir, "${Config.IMAGE_PATH}/${this.examName}/${this.examDate.replace("-", "")}/${this.pictureUniqueTag.replace("<!PICTURE@", "").replace(">", "").trim()}.png").inputStream()
                 val bitmap = BitmapFactory.decodeStream(inputStream)
                 inputStream.close()
                 this.bitmapPicture = bitmap.asImageBitmap()

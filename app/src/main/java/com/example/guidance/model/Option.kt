@@ -76,6 +76,20 @@ class Option(
         return correct
     }
 
+    fun getSelectedOptions(): List<Int> {
+        val result = mutableListOf<Int>()
+        var mask = (2.0f).pow(this.optionMapping.size-1).toInt()
+        for(i in (1..this.optionMapping.size)) {
+            val separateSelected = this.selectedOptIdx.and(mask)
+            if (separateSelected > 0) {
+                // 분리된 옵션번호에 대해 log2
+                result.add(log2(separateSelected.toFloat()).toInt() + 1)
+            }
+            mask = mask.shr(1)
+        }
+        return result.toList()
+    }
+
     fun getSelected(): Int {
         return this.selectedOptIdx
     }

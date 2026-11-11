@@ -1,5 +1,6 @@
 package com.example.guidance.model
 
+import com.example.guidance.Config
 import java.io.File
 
 data class ExamMeta(
@@ -16,7 +17,7 @@ data class ExamMeta(
 
     init {
         // 시험 메타정보 불러오기
-        val metaFile = File(this.filesDir, "assets/meta/${this.examName}.txt")
+        val metaFile = File(this.filesDir, "${Config.META_PATH}/${this.examName}.txt")
         if (!metaFile.exists()) {
             // 종료
         }

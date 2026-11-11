@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.guidance.Config
 import com.example.guidance.ui.screen.bookmark.BookMarkScreen
 import com.example.guidance.ui.screen.exam.ExamScreen
 import com.example.guidance.ui.screen.result.ResultScreen
@@ -191,7 +192,7 @@ class HomeScreen : ComponentActivity() {
                     return@Column
                 }
                 val resultRegex = "([0-9]*)_${selectedExamName}_([0-9]*).txt".toRegex()
-                File(filesDir, "usr/").list()!!.sortedDescending().forEach { file ->
+                File(filesDir, "${Config.USR_PATH}/").list()!!.sortedDescending().forEach { file ->
                     val matches = resultRegex.find(file)?.groups
                     if (matches?.get(1)?.value?.toLong() != null) {
                         val examDate = matches[1]!!.value.toLong()
@@ -229,7 +230,7 @@ class HomeScreen : ComponentActivity() {
                     Text(text = "진행 중인 시험을 취소할까요?")
                 }, confirmButton = {
                     TextButton(onClick = {
-                        File(filesDir, "usr/undonepaper_${selectedExamName}.txt").delete()
+                        File(filesDir, Config.getUndoneFilePath(selectedExamName)).delete()
                         hasUndonePaper = false
                         onClickNewExam = false
                     }) {
@@ -251,7 +252,7 @@ class HomeScreen : ComponentActivity() {
                     Text(text = "$onClickDeleteHist 기록을 삭제할까요?")
                 }, confirmButton = {
                     TextButton(onClick = {
-                        File(filesDir, "usr/$onClickDeleteHist").delete()
+                        File(filesDir, "${Config.USR_PATH}/$onClickDeleteHist").delete()
                         onClickDeleteHist = ""
                     }) {
                         Text("삭제", color = Color.hsv(0f, 0.63f, 0.76f))
@@ -267,13 +268,13 @@ class HomeScreen : ComponentActivity() {
 
     private fun selectExam(examName: String = initOption) {
         selectedExamName = examName
-        hasUndonePaper = !examName.contentEquals(initOption) && File(filesDir, "usr/undonepaper_${selectedExamName}.txt").exists()
+        hasUndonePaper = !examName.contentEquals(initOption) && File(filesDir, Config.getUndoneFilePath(selectedExamName)).exists()
     }
 
     private fun updateExamList() {
         examList.clear()
         var updateInitSelected = false
-        File(filesDir, "assets/exam/").list()?.forEach { examName ->
+        File(filesDir, "${Config.EXAM_PATH}/").list()?.forEach { examName ->
             examList.add(examName)
             if (!updateInitSelected && examName.contentEquals(selectedExamName)) {
                 updateInitSelected = true
@@ -293,7 +294,7 @@ class HomeScreen : ComponentActivity() {
     }
 
     private fun viewExamResult(fileName: String, isScoring: Boolean=false) {
-        if (!File(filesDir, "usr/$fileName").exists()) {
+        if (!File(filesDir, "${Config.USR_PATH}/${fileName}").exists()) {
             return
         }
         val intent = Intent(this@HomeScreen, ResultScreen::class.java)
@@ -304,6 +305,9 @@ class HomeScreen : ComponentActivity() {
     }
 
     private fun clickBookMarkBtn(examName: String) {
+        if (examName.contentEquals(initOption)) {
+            return
+        }
         val intent = Intent(this@HomeScreen, BookMarkScreen::class.java)
         intent.putExtra("examName", examName)
         bookmarkActLauncher.launch(intent)
