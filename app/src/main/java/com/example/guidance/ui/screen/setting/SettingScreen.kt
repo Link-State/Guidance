@@ -62,6 +62,7 @@ import androidx.core.net.toUri
 import com.example.guidance.Config
 import com.example.guidance.model.FolderPickerContract
 import com.example.guidance.model.PathParameter
+import com.example.guidance.model.Result
 import com.example.guidance.ui.theme.GuidanceTheme
 import kotlin.system.exitProcess
 
@@ -120,12 +121,14 @@ class SettingScreen : ComponentActivity() {
             )
 
             lifecycleScope.launch {
+                var result: Result
                 withContext(Dispatchers.IO) {
-                    importAsset(uri)
+
+                    result = importAsset(uri)
                 }
                 withContext(Dispatchers.Main) {
                     updateBtnState()
-                    Toast.makeText(this@SettingScreen, "추가 완료", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@SettingScreen, result.message, Toast.LENGTH_SHORT).show()
                     savingAssets = false
                 }
             }
@@ -296,13 +299,21 @@ class SettingScreen : ComponentActivity() {
                         modifier = Modifier.height(40.dp),
                         enabled = !savingAssets,
                         onClick = {
-                            if (Environment.isExternalStorageManager()) {
-                                savingAssets = true
-                                importAssetPicker.launch(null)
-                            } else {
-                                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri())
-                                startActivity(intent)
+                            savingAssets = true
+                            alertMsg = "불러올 assets 폴더 구조 형식\n\n선택한 루트 폴더\n\t├ exam\n\t│\t├ A시험\n\t│\t│\t├ YYYY-MM-DD#N.txt\n\t│\t│\t├ YYYY-MM-DD#N+1.txt\n\t│\t│\t└ ...\n\t│\t├ B시험\n\t│\t└ ...\n\t├ image\n\t│\t└ A시험\n\t│\t\t├ YYYYMMDD\n\t│\t\t│\t├ imageN.png\n\t│\t\t│\t├ imageN+1.png\n\t│\t\t│\t└ ...\n\t│\t\t├ YYYYMMDD\n\t│\t\t│\t└ ...\n\t│\t\t└ ...\n\t└ meta\n\t\t├ A시험.txt\n\t\t├ B시험.txt\n\t\t└ ...\n\nexam 폴더 : 필수\nimage 폴더 : 시험 문제에 이미지가 있는 경우 필수\nmeta 폴더 : 새로 추가되는 시험의 경우 필수"
+                            dismissBtnMsg = "취소"
+                            confirmBtnMsg = "폴더 선택"
+                            confirmEvent = {
+                                if (Environment.isExternalStorageManager()) {
+                                    savingAssets = true
+                                    importAssetPicker.launch(null)
+                                } else {
+                                    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri())
+                                    startActivity(intent)
+                                }
                             }
+                            confirmTxtCor = Color.Unspecified
+                            hasAlert = true
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(129f, 0.57f, 0.36f)),
                         shape = RoundedCornerShape(5.dp)
@@ -945,17 +956,22 @@ class SettingScreen : ComponentActivity() {
         }
     }
 
-    private fun importAsset(sourceUri: Uri): Boolean {
-        val sourceDir = DocumentFile.fromTreeUri(this@SettingScreen, sourceUri) ?: return false
+    private fun importAsset(sourceUri: Uri): Result {
+        val sourceDir = DocumentFile.fromTreeUri(this@SettingScreen, sourceUri) ?: return Result(false, "안드로이드 OS 버전이 너무 낮습니다. 롤리팝 이후 버전에서 시도해주세요.")
         val destExamDir = File(filesDir, Config.EXAM_PATH)
         val destImageDir = File(filesDir, Config.IMAGE_PATH)
+        val destMetaDir = File(filesDir, Config.META_PATH)
 
-        if (destExamDir.exists()) {
+        if (!destExamDir.exists()) {
             destExamDir.mkdirs()
         }
 
-        if (destImageDir.exists()) {
+        if (!destImageDir.exists()) {
             destImageDir.mkdirs()
+        }
+
+        if (!destMetaDir.exists()) {
+            destMetaDir.mkdirs()
         }
 
         // exam 폴더 존재 확인
@@ -967,7 +983,18 @@ class SettingScreen : ComponentActivity() {
             }
         }
         if (sourceExamFolder == null) {
-            return false
+            return Result(false, "선택한 폴더에 exam폴더 없음")
+        }
+
+        // 새로 추가된 시험 탐색
+        val newExam = mutableListOf<String>()
+        for (file in sourceExamFolder.listFiles()) {
+            if (file.isDirectory) {
+                val filtered = destExamDir.listFiles()?.filter { it.isDirectory && it.name.contentEquals(file.name) }.orEmpty()
+                if (filtered.isEmpty()) {
+                    newExam.add(file.name ?: "UNKNOWN")
+                }
+            }
         }
 
         // image 폴더 존재 확인
@@ -979,11 +1006,41 @@ class SettingScreen : ComponentActivity() {
             }
         }
 
+        // meta 폴더 존재 확인
+        var sourceMetaFolder: DocumentFile? = null
+        for (file in sourceDir.listFiles()) {
+            if (file.isDirectory && !file.name.isNullOrEmpty() && file.name.contentEquals(File(Config.META_PATH).name)) {
+                sourceMetaFolder = file
+                break
+            }
+        }
+        if (newExam.isNotEmpty()) {
+            if (sourceMetaFolder == null) {
+                return Result(false, "${newExam.joinToString(", ")}의 meta 파일이 존재하지 않습니다.")
+            } else {
+                val notExist = mutableListOf<String>()
+                val metaList = sourceMetaFolder.listFiles().filter { meta ->
+                    (meta.name != null) && meta.isFile
+                }.map { meta -> meta.name!! }
+                for (filename in newExam) {
+                    if (!metaList.contains("$filename.txt")) {
+                        notExist.add("$filename.txt")
+                    }
+                }
+                if (notExist.isNotEmpty()) {
+                    return Result(false, "${notExist.joinToString(", ")}의 meta 파일이 존재하지 않습니다.")
+                }
+            }
+        }
+
         copyDirectory(sourceExamFolder, destExamDir)
         if (sourceImageFolder != null) {
             copyDirectory(sourceImageFolder, destImageDir)
         }
-        return true
+        if (sourceMetaFolder != null) {
+            copyDirectory(sourceMetaFolder, destMetaDir)
+        }
+        return Result(true, "추가 완료")
     }
 
     private fun exportAsset(destUri: Uri, sourceDirName: String) {
