@@ -155,7 +155,8 @@ class HomeScreen : ComponentActivity() {
                         onClick = {
                             clickStartExamBtn(this@HomeScreen, selectedExamName)
                         },
-                        shape = RoundedCornerShape(5.dp)
+                        shape = RoundedCornerShape(5.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.hsv(110f, 0.41f, 0.49f))
                     ) {
                         Text(text = "계속")
                     }

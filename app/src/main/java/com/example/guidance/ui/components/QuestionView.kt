@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ class QuestionView(
     private val examName: String,
     private val questions: Array<Question>,
     private val courseNames: MutableMap<Int, String> = mutableMapOf(),
+    private val openPage: Int = 0,
     private val COMMENTMODE: CommentMode = CommentMode.UNNECESSARY,
     private val LASTPAGEMODE: LastPageMode = LastPageMode.NOT_CHECKED,
     private val OPTIONMODE: OptionMode = OptionMode.EXAM
@@ -75,8 +77,6 @@ class QuestionView(
     private val incorrectLibrary: ScoreLibrary = ScoreLibrary(this.activity.filesDir, this.examName)
     private val bookmark: BookMark = BookMark(this.activity.filesDir, this.examName)
     private var hasUndonePaper = false
-
-
     private var isEditMode: Boolean by mutableStateOf(false)
 
     @Composable
@@ -114,6 +114,12 @@ class QuestionView(
 
             if (!this@QuestionView.isEditMode) {
                 saveChanged()
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            if (openPage > 0) {
+                pagerState.scrollToPage(openPage)
             }
         }
     }

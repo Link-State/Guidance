@@ -40,7 +40,7 @@ class BookMarkScreen: ComponentActivity() {
         }
 
         // 뷰 생성
-        this.bookmarkViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, CommentMode.ALWAYS, LastPageMode.NOT_CHECKED, OptionMode.IMMEDIATELY)
+        this.bookmarkViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, 0, CommentMode.ALWAYS, LastPageMode.NOT_CHECKED, OptionMode.IMMEDIATELY)
 
         enableEdgeToEdge()
         setContent {

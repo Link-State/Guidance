@@ -56,7 +56,7 @@ class ResultScreen : ComponentActivity() {
         }
 
         // 뷰 생성
-        this.resultViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, CommentMode.ALWAYS, LastPageMode.RESULT, OptionMode.RESULT)
+        this.resultViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, 0, CommentMode.ALWAYS, LastPageMode.RESULT, OptionMode.RESULT)
 
         setResult(Activity.RESULT_OK)
         enableEdgeToEdge()

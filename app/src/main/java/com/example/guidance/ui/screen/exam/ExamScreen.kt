@@ -39,8 +39,16 @@ class ExamScreen : ComponentActivity() {
             courseNames[i+1] = this.examInstance!!.meta.courseNames[i]
         }
 
+        var lastPage = 0
+        for (i in this.examInstance!!.getQuestions().indices) {
+            if ((this.examInstance!!.getQuestions()[i].options?.getSelected() ?: 0) <= 0) {
+                lastPage = i
+                break
+            }
+        }
+
         // 뷰 생성
-        this.resultViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, CommentMode.UNNECESSARY, LastPageMode.NOT_CHECKED, OptionMode.EXAM)
+        this.resultViewer = QuestionView(this, this.examName, this.examInstance!!.getQuestions(), courseNames, lastPage, CommentMode.UNNECESSARY, LastPageMode.NOT_CHECKED, OptionMode.EXAM)
 
         enableEdgeToEdge()
         setContent {
